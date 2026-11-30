@@ -307,6 +307,29 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
   });
 }
 
+/**
+ * The questions and answers under a post's "## Frequently Asked Questions"
+ * heading: each "### question" with the paragraphs after it as the answer,
+ * up to the next "## " heading. Markdown links and bold are reduced to their
+ * text, since this feeds FAQPage structured data, not the page.
+ */
+export function faqFromContent(content: string): { question: string; answer: string }[] {
+  const section = content.split(/^## Frequently Asked Questions[^\n]*$/m)[1];
+  if (!section) return [];
+
+  const body = section.split(/^## /m)[0];
+  const plain = (text: string) => text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\s+/g, " ").trim();
+
+  return body
+    .split(/^### /m)
+    .slice(1)
+    .map((chunk) => {
+      const [question, ...rest] = chunk.split("\n");
+      return { question: plain(question), answer: plain(rest.join("\n")) };
+    })
+    .filter((item) => item.question && item.answer);
+}
+
 type PostCta = { title: string; text: string; primary: { label: string; href: string }; secondary: { label: string; href: string } };
 
 const DEFAULT_POST_CTA: PostCta = {
@@ -318,6 +341,30 @@ const DEFAULT_POST_CTA: PostCta = {
 
 /** Posts about something specific end with a call to action for it, not the generic website one. */
 const POST_CTAS: Record<string, PostCta> = {
+  "why-does-my-website-say-not-secure-and-how-to-fix-it": {
+    title: "Want the padlock without the stress?",
+    text: "One year of SSL for one website, ₦15,000. Hosted anywhere. Our team sets it up for you.",
+    primary: { label: "Order SSL", href: "/ssl-certificate" },
+    secondary: { label: "Talk to Us", href: "/contact" },
+  },
+  "domain-expired-how-to-get-your-website-and-email-back": {
+    title: "Is your domain expired or about to expire?",
+    text: "Renew in a few clicks, turn on auto-renewal, or contact us now if it has already lapsed.",
+    primary: { label: "Renew Your Domain", href: "/domain-renewal" },
+    secondary: { label: "Get Help Now", href: "/contact" },
+  },
+  "why-are-my-business-emails-going-to-spam-and-how-to-fix-it": {
+    title: "Ready for business email that reaches the inbox?",
+    text: "Green Mail on your own domain from ₦12,000 a year, with SPF and DKIM set up properly.",
+    primary: { label: "See Green Mail Plans", href: "/green-mail#email-plans" },
+    secondary: { label: "Business Email", href: "/business-email-hosting" },
+  },
+  "why-cant-customers-find-my-business-on-google": {
+    title: "Want customers to find you on Google?",
+    text: "We review your website first and tell you plainly what's holding it back. Then you get a plan and a quote.",
+    primary: { label: "Request an SEO Quote", href: "/contact?service=SEO%20Services" },
+    secondary: { label: "Our SEO Services", href: "/seo-services" },
+  },
   "introducing-naipay-escrow-safe-payments-for-nigerian-buyers-and-sellers": {
     title: "Buying or selling with someone you don't know?",
     text: "NaiPay holds the money until delivery is confirmed. One 1.5% fee, shared by buyer and seller.",
@@ -390,6 +437,21 @@ export function BlogDetailPage({ slug }: { slug: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [post, canonicalUrl]);
   useJsonLd("naitalk-blog-posting-schema", blogPostingJsonLd);
+
+  const faqJsonLd = useMemo(() => {
+    const faq = post ? faqFromContent(post.content) : [];
+    if (faq.length === 0) return null;
+    return {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: faq.map((item) => ({
+        "@type": "Question",
+        name: item.question,
+        acceptedAnswer: { "@type": "Answer", text: item.answer },
+      })),
+    };
+  }, [post]);
+  useJsonLd("naitalk-blog-faq-schema", faqJsonLd);
 
   if (notFound) {
     return (
