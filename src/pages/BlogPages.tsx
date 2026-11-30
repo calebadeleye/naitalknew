@@ -273,8 +273,10 @@ export function BlogIndexPage() {
  * paragraphs) but until now had no inline formatting support at all --
  * `[label](url)` rendered as literal bracket text. This parses just enough
  * to make internal/external links inside article prose actually clickable.
+ * Bold text is rendered the same way, so a bold link (`**[label](url)**`)
+ * is a link too, not literal brackets.
  */
-function renderInlineMarkdown(text: string): React.ReactNode[] {
+export function renderInlineMarkdown(text: string): React.ReactNode[] {
   // **bold** and [label](url)
   const parts = text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g);
 
@@ -283,7 +285,7 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
     if (bold) {
       return (
         <strong key={index} className="font-black text-[#07111f]">
-          {bold[1]}
+          {renderInlineMarkdown(bold[1])}
         </strong>
       );
     }
@@ -566,6 +568,16 @@ export function BlogDetailPage({ slug }: { slug: string }) {
                       <li key={lineIndex}>{renderInlineMarkdown(line.replace(/^[-*]\s+/, ""))}</li>
                     ))}
                   </ul>
+                );
+              }
+              // "1. step" lines are a numbered list
+              if (lines.length > 0 && lines.every((line) => /^\d+[.)]\s+/.test(line))) {
+                return (
+                  <ol key={index} className="grid list-decimal gap-2 pl-5 marker:font-bold marker:text-primary">
+                    {lines.map((line, lineIndex) => (
+                      <li key={lineIndex}>{renderInlineMarkdown(line.replace(/^\d+[.)]\s+/, ""))}</li>
+                    ))}
+                  </ol>
                 );
               }
               return <p key={index}>{renderInlineMarkdown(block)}</p>;
