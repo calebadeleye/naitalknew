@@ -44,6 +44,8 @@ export type PendingOrder = {
   service?: string;
   /** An email-only plan: goes to the email order page (the client enters their domain there). */
   email?: boolean;
+  /** A domain picked in the public domain search, to buy once signed in. */
+  domain?: string;
 };
 
 export function hasClientToken(): boolean {
@@ -62,6 +64,9 @@ export function consumePendingOrder(): PendingOrder | null {
 
   try {
     const parsed = JSON.parse(raw);
+    if (typeof parsed?.domain === "string" && parsed.domain) {
+      return { plan: "", billing_cycle: "annual", domain: parsed.domain };
+    }
     if (typeof parsed?.service === "string") {
       return { plan: "", billing_cycle: "annual", service: parsed.service };
     }
@@ -112,6 +117,17 @@ export function startEmailOrder(slug: string) {
 
 /** Where to continue a plan picked before signing in: the order form, with the plan already chosen (the domain is entered there). */
 export function pendingOrderPath(order: PendingOrder): string {
+  if (order.domain) return `/client/domains/search?domain=${encodeURIComponent(order.domain)}`;
   if (order.service) return `/client/order/service?offering=${encodeURIComponent(order.service)}`;
   return `/client/order/hosting?${order.email ? "type=email&" : ""}plan=${encodeURIComponent(order.plan)}`;
+}
+
+/**
+ * "Buy This Domain" from the public search. Signed out, the domain is kept
+ * so that after signing in, or registering and verifying their email, the
+ * customer lands back on the search with it already checked.
+ */
+export function startDomainOrder(domain: string) {
+  if (!hasClientToken()) savePendingOrder({ plan: "", billing_cycle: "annual", domain });
+  window.location.href = `/client/domains/search?domain=${encodeURIComponent(domain)}`;
 }

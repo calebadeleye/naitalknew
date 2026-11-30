@@ -48,7 +48,29 @@ class DomainSearchTest extends TestCase
 
     public function test_domain_search_rejects_malformed_domain_names(): void
     {
-        $this->getJson('/api/v1/public/domains/search?domain=not-a-domain')->assertStatus(422);
+        $this->getJson('/api/v1/public/domains/search?domain=bad_name!.com')->assertStatus(422);
+        $this->getJson('/api/v1/public/domains/search?domain=-leadinghyphen.com')->assertStatus(422);
+    }
+
+    /** People type a bare name, a pasted link or "www." — search what they meant. */
+    public function test_domain_search_cleans_up_what_people_actually_type(): void
+    {
+        $this->activateDomainPricing('.com');
+
+        $cases = [
+            'mybusiness' => 'mybusiness.com',
+            '  MyBusiness  ' => 'mybusiness.com',
+            'my business' => 'mybusiness.com',
+            'www.mybusiness.com' => 'mybusiness.com',
+            'https://www.mybusiness.com.ng/about' => 'mybusiness.com.ng',
+            'mybusiness.com.' => 'mybusiness.com',
+        ];
+
+        foreach ($cases as $typed => $expected) {
+            $this->getJson('/api/v1/public/domains/search?domain='.urlencode($typed))
+                ->assertOk()
+                ->assertJsonPath('domain', $expected);
+        }
     }
 
     public function test_available_domain_returns_no_suggestions(): void
@@ -76,7 +98,7 @@ class DomainSearchTest extends TestCase
 
         Http::fake([
             'spaceship.test/api/v1/domains/mybrandx.com/available' => Http::response(['domain' => 'mybrandx.com', 'result' => 'unavailable'], 200),
-            'spaceship.test/api/v1/domains/available' => Http::response([
+            'spaceship.test/api/v1/domains/available' => Http::response(['domains' => [
                 ['domain' => 'mybrandx.ng', 'result' => 'available'],
                 ['domain' => 'mybrandx.com.ng', 'result' => 'available'],
                 ['domain' => 'mybrandx.org', 'result' => 'available'],
@@ -91,7 +113,7 @@ class DomainSearchTest extends TestCase
                 ['domain' => 'mybrandxonline.com', 'result' => 'unavailable'],
                 ['domain' => 'mybrandxhub.com', 'result' => 'unavailable'],
                 ['domain' => 'mybrandx247.com', 'result' => 'unavailable'],
-            ], 200),
+            ]], 200),
         ]);
 
         $response = $this->getJson('/api/v1/public/domains/search?domain=mybrandx.com')->assertOk();
@@ -116,24 +138,81 @@ class DomainSearchTest extends TestCase
 
     public function test_search_reports_tld_not_supported_distinctly_from_unavailable(): void
     {
-        $this->activateDomainPricing('.ng', ['registration_price_kobo' => 400_000, 'markup_value_kobo' => 0]);
-
         config(['services.spaceship.sandbox_mode' => false]);
         config(['services.spaceship.api_key' => 'TEST-KEY']);
         config(['services.spaceship.api_secret' => 'TEST-SECRET']);
         config(['services.spaceship.base_url' => 'https://spaceship.test/api/v1']);
 
         Http::fake([
-            'spaceship.test/api/v1/domains/somebrand.ng/available' => Http::response([
-                'domain' => 'somebrand.ng', 'result' => 'tldNotSupported', 'premiumPricing' => null,
+            'spaceship.test/api/v1/domains/somebrand.gov/available' => Http::response([
+                'domain' => 'somebrand.gov', 'result' => 'tldNotSupported', 'premiumPricing' => null,
             ], 200),
-            'spaceship.test/*' => Http::response(['results' => []], 200),
+            'spaceship.test/*' => Http::response(['domains' => []], 200),
         ]);
 
-        $response = $this->getJson('/api/v1/public/domains/search?domain=somebrand.ng')->assertOk();
+        $response = $this->getJson('/api/v1/public/domains/search?domain=somebrand.gov')->assertOk();
 
         $this->assertFalse($response->json('available'));
         $this->assertFalse($response->json('tld_supported'));
+    }
+
+    /** Spaceship can't sell .ng names, so the .ng registry (NiRA) is asked instead. */
+    public function test_nigerian_domains_are_checked_with_the_ng_registry(): void
+    {
+        $this->activateDomainPricing('.com.ng', ['registration_price_kobo' => 500_000, 'renewal_price_kobo' => 500_000, 'markup_value_kobo' => 0]);
+        config(['services.nira.live_in_tests' => true]);
+
+        Http::fake([
+            'rdap.nic.net.ng/domain/freename.com.ng' => Http::response(['errorCode' => 404], 404),
+            'rdap.nic.net.ng/domain/takenname.com.ng' => Http::response(['objectClassName' => 'domain'], 200),
+            'rdap.nic.net.ng/*' => Http::response(['objectClassName' => 'domain'], 200),
+        ]);
+
+        $this->getJson('/api/v1/public/domains/search?domain=freename.com.ng')
+            ->assertOk()
+            ->assertJsonPath('available', true)
+            ->assertJsonPath('tld_supported', true)
+            ->assertJsonPath('registration_price_kobo', 500_000);
+
+        $this->getJson('/api/v1/public/domains/search?domain=takenname.com.ng')
+            ->assertOk()
+            ->assertJsonPath('available', false)
+            ->assertJsonPath('tld_supported', true);
+
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'spaceship'));
+    }
+
+    public function test_an_ng_registry_outage_says_search_is_unavailable_instead_of_guessing(): void
+    {
+        config(['services.nira.live_in_tests' => true]);
+        Http::fake(['rdap.nic.net.ng/*' => Http::response('', 503)]);
+
+        $this->getJson('/api/v1/public/domains/search?domain=freename.com.ng')->assertStatus(503);
+    }
+
+    public function test_a_taken_com_suggests_available_nigerian_names(): void
+    {
+        $this->activateDomainPricing('.com');
+        $this->activateDomainPricing('.com.ng', ['registration_price_kobo' => 500_000, 'renewal_price_kobo' => 500_000, 'markup_value_kobo' => 0]);
+        config(['services.spaceship.sandbox_mode' => false]);
+        config(['services.spaceship.api_key' => 'TEST-KEY']);
+        config(['services.spaceship.api_secret' => 'TEST-SECRET']);
+        config(['services.spaceship.base_url' => 'https://spaceship.test/api/v1']);
+        config(['services.nira.live_in_tests' => true]);
+
+        Http::fake([
+            'spaceship.test/api/v1/domains/brandq.com/available' => Http::response(['domain' => 'brandq.com', 'result' => 'unavailable'], 200),
+            'spaceship.test/api/v1/domains/available' => Http::response(['domains' => []], 200),
+            'rdap.nic.net.ng/domain/brandq.com.ng' => Http::response([], 404),
+            'rdap.nic.net.ng/*' => Http::response([], 200),
+        ]);
+
+        $suggestions = collect($this->getJson('/api/v1/public/domains/search?domain=brandq.com')->assertOk()->json('suggestions'));
+
+        $this->assertSame(['brandq.com.ng'], $suggestions->pluck('domain')->all());
+        // Its Buy button goes straight to checkout, which needs a fresh check.
+        $this->assertTrue(app(\App\Services\Domains\SpaceshipDomainAvailabilityService::class)->wasRecentlyVerifiedAvailable('brandq.com.ng'));
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'spaceship') && str_contains((string) $request->body(), '.ng"'));
     }
 
     public function test_a_suggestion_lookup_failure_never_breaks_the_primary_search_result(): void

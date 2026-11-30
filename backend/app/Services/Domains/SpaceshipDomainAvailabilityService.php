@@ -29,6 +29,7 @@ class SpaceshipDomainAvailabilityService
     public function __construct(
         private readonly SpaceshipClient $client,
         private readonly DomainPricingService $pricing,
+        private readonly NiraRdapClient $nira = new NiraRdapClient,
     ) {
     }
 
@@ -40,7 +41,11 @@ class SpaceshipDomainAvailabilityService
         $domain = $this->normalize($domain);
         $tld = $this->extractTld($domain);
 
-        $result = $this->client->checkAvailability($domain);
+        // Spaceship can't sell Nigerian domains; NiRA (the .ng registry)
+        // answers for those, and an admin registers them after payment.
+        $result = NiraRdapClient::handles($domain)
+            ? $this->nira->checkAvailability($domain)
+            : $this->client->checkAvailability($domain);
         $available = (bool) ($result['available'] ?? false);
         $tldSupported = (bool) ($result['tld_supported'] ?? true);
 
@@ -106,7 +111,17 @@ class SpaceshipDomainAvailabilityService
             return [];
         }
 
-        $results = $this->client->checkAvailabilityBulk($candidates);
+        $nigerian = array_values(array_filter($candidates, fn (string $c) => NiraRdapClient::handles($c)));
+        $others = array_values(array_diff($candidates, $nigerian));
+
+        $results = $others ? $this->client->checkAvailabilityBulk($others) : [];
+        foreach ($nigerian as $candidate) {
+            try {
+                $results[] = $this->nira->checkAvailability($candidate);
+            } catch (\Throwable) {
+                // One registry hiccup only loses that one suggestion.
+            }
+        }
 
         $suggestions = [];
 
@@ -122,6 +137,10 @@ class SpaceshipDomainAvailabilityService
             if (! $price) {
                 continue;
             }
+
+            // Just checked live, so its "Buy" button can go straight to
+            // checkout (which only accepts recently verified names).
+            $this->markVerified($candidateDomain);
 
             $suggestions[] = [
                 'domain' => $candidateDomain,

@@ -62,9 +62,10 @@ class SpaceshipClient
             ], $domains),
         ], forceLive: true);
 
-        // The real API returns either a bare list or {"results": [...]} —
-        // handled defensively since this has never been exercised for real.
-        $items = $response['results'] ?? (array_is_list($response) ? $response : []);
+        // The real API answers {"domains": [{domain, result, premiumPricing}]}
+        // (confirmed against production 2026-11-30). Reading "results" here
+        // silently dropped every suggestion until then.
+        $items = $response['domains'] ?? $response['results'] ?? (array_is_list($response) ? $response : []);
 
         return array_map(fn (array $item) => $this->normalizeAvailability($item, $item['domain'] ?? ''), $items);
     }

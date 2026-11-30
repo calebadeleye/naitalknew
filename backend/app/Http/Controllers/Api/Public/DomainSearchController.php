@@ -15,6 +15,10 @@ class DomainSearchController extends Controller
 {
     public function search(Request $request, SpaceshipDomainAvailabilityService $availability)
     {
+        if (is_string($request->query('domain'))) {
+            $request->merge(['domain' => DomainNameValidator::cleanSearchInput($request->query('domain'))]);
+        }
+
         $payload = $request->validate([
             'domain' => ['required', 'string', 'max:255', DomainNameValidator::rule()],
         ]);

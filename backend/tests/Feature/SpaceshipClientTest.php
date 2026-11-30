@@ -154,10 +154,11 @@ class SpaceshipClientTest extends TestCase
         config(['services.spaceship.base_url' => 'https://spaceship.test/api/v1']);
 
         Http::fake([
-            'spaceship.test/api/v1/domains/available' => Http::response([
-                ['domain' => 'alt-one.ng', 'result' => 'available'],
-                ['domain' => 'alt-two.org', 'result' => 'unavailable'],
-            ], 200),
+            // The exact shape Spaceship returned on production.
+            'spaceship.test/api/v1/domains/available' => Http::response(['domains' => [
+                ['domain' => 'alt-one.ng', 'result' => 'available', 'premiumPricing' => []],
+                ['domain' => 'alt-two.org', 'result' => 'unavailable', 'premiumPricing' => []],
+            ]], 200),
         ]);
 
         $results = app(SpaceshipClient::class)->checkAvailabilityBulk(['alt-one.ng', 'alt-two.org']);

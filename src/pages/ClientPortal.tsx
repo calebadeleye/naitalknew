@@ -2894,7 +2894,10 @@ export function DomainSearchPage({
   navigate: (path: string) => void;
   toast: ReturnType<typeof useToast>;
 }) {
-  const [domainInput, setDomainInput] = useState("");
+  // "Buy This Domain" on the public site lands here with ?domain=…: fill it
+  // in and search straight away, rather than making them type it again.
+  const [initialDomain] = useState(() => new URLSearchParams(window.location.search).get("domain")?.trim().toLowerCase() || "");
+  const [domainInput, setDomainInput] = useState(initialDomain);
   const [isSearching, setIsSearching] = useState(false);
   const [result, setResult] = useState<DomainSearchResult | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
@@ -2903,8 +2906,8 @@ export function DomainSearchPage({
   const forPlan = orderParams.get("plan");
   const forEmail = orderParams.get("type") === "email";
 
-  const search = async () => {
-    const domain = domainInput.trim().toLowerCase();
+  const search = async (domainOverride?: string) => {
+    const domain = (domainOverride ?? domainInput).trim().toLowerCase();
     if (!domain) return;
     setIsSearching(true);
     setResult(null);
@@ -2927,6 +2930,11 @@ export function DomainSearchPage({
       setIsSearching(false);
     }
   };
+
+  useEffect(() => {
+    if (initialDomain) void search(initialDomain);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const hasPricing = result !== null && result.registration_price_kobo !== null;
 
@@ -4760,7 +4768,7 @@ export function ClientPortal() {
       const pending = consumePendingOrder();
       if (pending) {
         // Back to the order form with the plan chosen — the domain still has to be entered there.
-        if (!pending.service) setOrderDraft((current) => ({ ...current, plan_slug: pending.plan, billing_cycle: pending.billing_cycle }));
+        if (!pending.service && !pending.domain) setOrderDraft((current) => ({ ...current, plan_slug: pending.plan, billing_cycle: pending.billing_cycle }));
         navigate(pendingOrderPath(pending));
       } else {
         navigate("/client/dashboard");
@@ -4909,7 +4917,7 @@ export function ClientPortal() {
       const pending = consumePendingOrder();
       if (pending) {
         // Back to the order form with the plan chosen — the domain still has to be entered there.
-        if (!pending.service) setOrderDraft((current) => ({ ...current, plan_slug: pending.plan, billing_cycle: pending.billing_cycle }));
+        if (!pending.service && !pending.domain) setOrderDraft((current) => ({ ...current, plan_slug: pending.plan, billing_cycle: pending.billing_cycle }));
         navigate(pendingOrderPath(pending));
       } else {
         navigate("/client/dashboard");

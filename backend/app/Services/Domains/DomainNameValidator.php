@@ -15,6 +15,25 @@ class DomainNameValidator
         return 'regex:'.self::REGEX;
     }
 
+    /**
+     * Turns what people type into a search box into the domain they meant:
+     * "https://www.My Business.com/about" → "mybusiness.com", and a bare
+     * name ("mybusiness") → "mybusiness.com". Anything still malformed is
+     * left for the regex to reject.
+     */
+    public static function cleanSearchInput(string $typed): string
+    {
+        $domain = \App\Services\Domains\Registrars\DomainNameNormalizer::normalize($typed);
+        $domain = preg_replace('/\s+/', '', $domain);
+        $domain = preg_replace('/^www\./', '', $domain);
+
+        if ($domain !== '' && ! str_contains($domain, '.')) {
+            $domain .= '.com';
+        }
+
+        return $domain;
+    }
+
     public static function isValid(string $domain): bool
     {
         return (bool) preg_match(self::REGEX, $domain);

@@ -85,6 +85,7 @@ import {
   hasClientToken,
   savePendingOrder,
   startHostingOrder,
+  startDomainOrder,
   savePendingPayment,
   peekPendingPayment,
   clearPendingPayment,
@@ -160,7 +161,7 @@ export const DOMAIN_FEATURES: DomainFeature[] = [
 export function goToDomainCheckout(domain: string) {
   const domainExtension = domain.includes(".") ? domain.slice(domain.lastIndexOf(".")) : undefined;
   trackEvent("domain_purchase_start", { domain_extension: domainExtension });
-  window.location.href = `/client/domains/search?domain=${encodeURIComponent(domain)}`;
+  startDomainOrder(domain);
 }
 
 /** Top-right promo pill: "Welcome to NAI TALK! Get 10% off ...". */
