@@ -1428,38 +1428,58 @@ function ServicePagesCard({ data }: { data: AdminServicePagesOverview }) {
   const { totals, groups, pages } = data;
   const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  const people = (count: number) => `${count} ${count === 1 ? "person" : "people"}`;
+  const topInterest = Math.max(1, ...groups.map((group) => group.interested_people));
+  const anyActivity = groups.some((group) => group.interested_people > 0 || group.total_views > 0) || pages.some((page) => page.total > 0);
 
   return (
     <article className="dashboard-card min-w-0">
       <div className="flex items-center justify-between">
-        <h3>Service Pages — Real Visitors</h3>
+        <h3>Service Interest — Real People</h3>
         <span>{formatDate(data.date_range.from)} – {formatDate(data.date_range.to)}</span>
       </div>
       <p className="mt-2 text-xs leading-5 text-white/50">
-        Who is actually looking at the pages that sell hosting, domains and websites. A visitor is "verified" when they scrolled, moved or
-        tapped and did not come from a known bot network.
+        Which services people are actually looking at, most first. A person counts once per service if they viewed its page, read one of its
+        blog articles or clicked through to its own site (NaiPay and Voice live on their own sites). Page and article views count only when
+        "verified": the visitor scrolled, moved or tapped and did not come from a known bot network.
         {data.verification_started_on
           ? ` This check only exists from ${shortDate(data.verification_started_on)}; earlier visits can't be told apart from bots.`
           : " This check hasn't started recording yet."}
       </p>
 
-      {totals.total === 0 ? (
-        <p className="mt-5 text-sm text-white/40">No service-page visits in this period.</p>
+      {!anyActivity ? (
+        <p className="mt-5 text-sm text-white/40">No service visits in this period.</p>
       ) : (
         <>
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
-            {groups.map((group) => (
-              <div key={group.key} className="rounded-lg border border-white/8 bg-black/15 p-4">
-                <p className="text-xs text-white/54">{group.label}</p>
-                <p className="mt-2 text-2xl font-black text-white">
-                  {group.verified_visitors} <span className="text-xs font-bold text-white/50">verified {group.verified_visitors === 1 ? "person" : "people"}</span>
-                </p>
-                <p className="mt-1 text-xs text-white/40">
-                  {plural(group.total_views, "page view")} in total · {group.bot_views} from bots
-                </p>
-              </div>
-            ))}
-          </div>
+          <ol className="mt-5 grid gap-2">
+            {groups.map((group, index) => {
+              const parts = [
+                group.has_pages ? `${people(group.verified_visitors)} on the page` : null,
+                `${group.article_readers} read an article`,
+                group.tracks_clicks_out ? `${group.clicked_out} clicked through to the site` : null,
+              ].filter(Boolean);
+              return (
+                <li key={group.key} className="rounded-lg border border-white/8 bg-black/15 px-4 py-3">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="text-sm font-bold text-white">
+                      <span className="mr-2 text-white/40">{index + 1}.</span>
+                      {group.label}
+                    </p>
+                    <p className="shrink-0 text-lg font-black text-white">
+                      {group.interested_people} <span className="text-xs font-bold text-white/50">{group.interested_people === 1 ? "person" : "people"}</span>
+                    </p>
+                  </div>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/8">
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${(group.interested_people / topInterest) * 100}%` }} />
+                  </div>
+                  <p className="mt-2 text-xs text-white/40">
+                    {parts.join(" · ")}
+                    {group.has_pages && ` · ${plural(group.total_views, "page view")} in total, ${group.bot_views} from bots`}
+                  </p>
+                </li>
+              );
+            })}
+          </ol>
 
           <div className="mt-5 overflow-x-auto">
             <table className="admin-table">
@@ -1482,7 +1502,10 @@ function ServicePagesCard({ data }: { data: AdminServicePagesOverview }) {
                       </tr>
                     )}
                     <tr>
-                      <td>{page.path}</td>
+                      <td>
+                        {page.path}
+                        {page.kind === "article" && <span className="ml-2 text-[10px] font-bold uppercase text-white/40">article</span>}
+                      </td>
                       <td className={page.verified > 0 ? "font-black text-primary" : "text-white/40"}>{page.verified}</td>
                       <td>{page.unverifiable}</td>
                       <td>{page.bounced}</td>
@@ -1496,9 +1519,12 @@ function ServicePagesCard({ data }: { data: AdminServicePagesOverview }) {
           </div>
 
           <p className="mt-3 text-xs leading-5 text-white/40">
-            {plural(totals.verified_visitors, "verified person")}
-            {" "}across {plural(totals.total, "service-page view")}: {totals.verified} verified, {totals.unverifiable} can't be verified, {totals.bounced} left at once, {totals.bots} from bots.
+            Service pages only (not articles): {plural(totals.verified_visitors, "verified person")}
+            {" "}across {plural(totals.total, "page view")}: {totals.verified} verified, {totals.unverifiable} can't be verified, {totals.bounced} left at once, {totals.bots} from bots.
             "Verified" is a strong sign, not proof — a bot that fakes interaction from an unlisted network could still be counted.
+            {data.clicks_out_started_on
+              ? ` Clicks through to NaiPay and Voice are recorded from ${shortDate(data.clicks_out_started_on)}.`
+              : " No clicks through to NaiPay or Voice recorded yet."}
           </p>
         </>
       )}

@@ -31,8 +31,31 @@ class FunnelDefinitions
         ],
     ];
 
+    /**
+     * Not a funnel: clicks on links that leave this site for one of our
+     * services that lives on its own site (NaiPay, NAI TALK Voice). Stored
+     * as funnel "outbound" with the service key as the event name, so the
+     * admin Service Interest card can count people who went to look.
+     */
+    public const OUTBOUND_FUNNEL = 'outbound';
+
+    public const OUTBOUND_SERVICES = [
+        'naipay' => 'naipay.naitalk.com',
+        'voice' => 'voice.naitalk.com',
+    ];
+
+    /** Every funnel name the tracking endpoint accepts. */
+    public static function acceptedFunnels(): array
+    {
+        return [...array_keys(self::FUNNELS), self::OUTBOUND_FUNNEL];
+    }
+
     public static function isValidEvent(string $funnel, string $eventName): bool
     {
+        if ($funnel === self::OUTBOUND_FUNNEL) {
+            return isset(self::OUTBOUND_SERVICES[$eventName]);
+        }
+
         return isset(self::FUNNELS[$funnel]['steps'][$eventName]);
     }
 }

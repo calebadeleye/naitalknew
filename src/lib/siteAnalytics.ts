@@ -132,7 +132,7 @@ function attachLifecycleListeners(): void {
   });
 }
 
-export type FunnelName = "domain_hosting" | "website_quote";
+export type FunnelName = "domain_hosting" | "website_quote" | "outbound";
 
 /**
  * Records one conversion-funnel milestone against the site's own backend,
@@ -171,6 +171,43 @@ export function trackSiteEvent(
 }
 
 /**
+ * Our services that live on their own sites. A click on a link to one of
+ * them is recorded (funnel "outbound", event = the key) so the admin
+ * Service Interest card can count people who went to look at them.
+ */
+const OUTBOUND_SERVICES: Record<string, string> = {
+  "naipay.naitalk.com": "naipay",
+  "voice.naitalk.com": "voice",
+};
+
+let outboundListenerAttached = false;
+
+export function outboundServiceFor(href: string): string | null {
+  try {
+    const url = new URL(href, window.location.href);
+    return OUTBOUND_SERVICES[url.hostname.replace(/^www\./, "")] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function handleOutboundClick(event: MouseEvent): void {
+  const target = event.target instanceof Element ? event.target.closest("a[href]") : null;
+  if (!target) return;
+  const service = outboundServiceFor(target.getAttribute("href") ?? "");
+  if (service) trackSiteEvent("outbound", service, { from: window.location.pathname });
+}
+
+function attachOutboundListener(): void {
+  if (outboundListenerAttached) return;
+  outboundListenerAttached = true;
+  // Capture phase, and auxclick for middle-clicks, so the event is sent
+  // before the browser leaves the page (keepalive lets it finish).
+  document.addEventListener("click", handleOutboundClick, { capture: true });
+  document.addEventListener("auxclick", handleOutboundClick, { capture: true });
+}
+
+/**
  * Records one page view against the site's own backend and starts an
  * active-time tracker (paused while the tab is hidden) so the admin
  * analytics dashboard can show an approximate time-on-page. The public site
@@ -195,6 +232,7 @@ export function trackSiteVisit(): void {
   };
 
   attachInteractionListeners();
+  attachOutboundListener();
 
   try {
     fetch(`${apiBase()}/api/v1/public/track/pageview`, {

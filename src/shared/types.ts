@@ -94,8 +94,23 @@ export type AdminAnalyticsOverview = {
 export type AdminServicePagesOverview = {
   date_range: { from: string; to: string };
   verification_started_on: string | null;
-  groups: Array<{ key: string; label: string; verified_visitors: number; verified_views: number; total_views: number; bot_views: number }>;
-  pages: Array<{ path: string; group: string; verified: number; unverifiable: number; bounced: number; bots: number; total: number }>;
+  clicks_out_started_on: string | null;
+  /** Sorted by interested_people, most first. */
+  groups: Array<{
+    key: string;
+    label: string;
+    has_pages: boolean;
+    tracks_clicks_out: boolean;
+    /** Distinct verified people across the service pages, its articles and clicks out. */
+    interested_people: number;
+    verified_visitors: number;
+    article_readers: number;
+    clicked_out: number;
+    verified_views: number;
+    total_views: number;
+    bot_views: number;
+  }>;
+  pages: Array<{ path: string; group: string; kind: "page" | "article"; verified: number; unverifiable: number; bounced: number; bots: number; total: number }>;
   totals: { verified_visitors: number; verified: number; unverifiable: number; bounced: number; bots: number; total: number };
 };
 

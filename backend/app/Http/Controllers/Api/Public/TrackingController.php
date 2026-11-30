@@ -52,17 +52,20 @@ class TrackingController extends Controller
      * plausible-but-fake path (e.g. "/industries/oil-gas-energy", never a
      * real page here) can't pass as a visit just because its UA isn't
      * obviously a bot. Keep this in sync when a public route is added or
-     * removed there.
+     * removed there (TrackingKnownPathsTest fails when they drift: until
+     * 2026-11-30 every visit to /green-mail, /ssl-certificate, /naitalk-call
+     * and /get-business-email was silently dropped).
      */
-    private const KNOWN_PATH_PREFIXES = [
+    public const KNOWN_PATH_PREFIXES = [
         '/admin', '/client', '/domains', '/domain-registration', '/domain-transfer',
         '/domain-renewal', '/domain-pricing', '/web-hosting', '/website-care-plans',
-        '/website-design', '/business-email-hosting', '/seo-services', '/blog',
+        '/website-design', '/business-email-hosting', '/green-mail', '/ssl-certificate',
+        '/naitalk-call', '/seo-services', '/blog',
         '/knowledge-base', '/faqs', '/how-to-pay', '/service-status', '/about',
         '/contact', '/portfolio', '/privacy-policy', '/terms-of-service', '/refund-policy',
     ];
 
-    private const KNOWN_EXACT_PATHS = ['/', '/get-a-website', '/get-a-website/thank-you'];
+    public const KNOWN_EXACT_PATHS = ['/', '/get-a-website', '/get-a-website/thank-you', '/get-business-email'];
 
     public function pageview(Request $request, GeoIpLookupService $geoIp, BotSuspicionService $botSuspicion)
     {
@@ -149,7 +152,7 @@ class TrackingController extends Controller
     {
         $payload = $request->validate([
             'visitor_id' => ['required', 'uuid'],
-            'funnel' => ['required', 'string', Rule::in(array_keys(FunnelDefinitions::FUNNELS))],
+            'funnel' => ['required', 'string', Rule::in(FunnelDefinitions::acceptedFunnels())],
             'event_name' => ['required', 'string'],
             'properties' => ['nullable', 'array'],
             'value_kobo' => ['nullable', 'integer', 'min:0'],
