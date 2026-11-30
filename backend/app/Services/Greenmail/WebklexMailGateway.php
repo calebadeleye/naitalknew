@@ -167,7 +167,7 @@ class WebklexMailGateway implements MailGateway
             $attachments[] = [
                 'index' => $index,
                 'name' => (string) ($attachment->name ?: 'attachment-'.($index + 1)),
-                'size' => (int) $attachment->size,
+                'size' => $this->fileSize($attachment),
                 'mime' => (string) ($attachment->content_type ?: 'application/octet-stream'),
                 'content_id' => $attachment->id ? trim((string) $attachment->id, '<>') : null,
                 'inline' => strtolower((string) $attachment->disposition) === 'inline',
@@ -342,7 +342,7 @@ class WebklexMailGateway implements MailGateway
                     $attachments[] = [
                         'index' => $index,
                         'name' => (string) ($attachment->name ?: 'attachment-'.($index + 1)),
-                        'size' => (int) $attachment->size,
+                        'size' => $this->fileSize($attachment),
                         'mime' => (string) ($attachment->content_type ?: 'application/octet-stream'),
                     ];
                 }
@@ -478,6 +478,18 @@ class WebklexMailGateway implements MailGateway
         if ($bytes < self::BIG_EMAIL_MEMORY) {
             ini_set('memory_limit', (string) self::BIG_EMAIL_MEMORY);
         }
+    }
+
+    /**
+     * The file's real size. webklex's size is the encoded part's (base64 adds
+     * about a third: a 24 MB file showed as 34 MB); the decoded content is
+     * already in memory.
+     */
+    private function fileSize(\Webklex\PHPIMAP\Attachment $attachment): int
+    {
+        $content = $attachment->content;
+
+        return is_string($content) ? strlen($content) : (int) $attachment->size;
     }
 
     /** An IMAP quoted string. */
