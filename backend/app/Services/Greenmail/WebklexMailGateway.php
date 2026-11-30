@@ -17,6 +17,12 @@ use Webklex\PHPIMAP\Message;
 /** MailGateway over IMAP (Dovecot) using webklex/php-imap — no PHP imap extension needed. */
 class WebklexMailGateway implements MailGateway
 {
+    /** Emails bigger than this aren't downloaded just to show them in a list. */
+    private const BIG_EMAIL_BYTES = 4 * 1024 * 1024;
+
+    /** Memory for a request that reads one big email. */
+    private const BIG_EMAIL_MEMORY = 512 * 1024 * 1024;
+
     private ?Client $client = null;
 
     /** The last message read with its body in this request: [folder + uid key, message]. */
@@ -134,7 +140,7 @@ class WebklexMailGateway implements MailGateway
         return [
             // webklex picks the newest page, but returns it in the server's
             // ascending FETCH order — newest first within the page too.
-            'messages' => collect($this->oneAtATime($folder, $messages, fn (Message $message) => $this->summary($message)))
+            'messages' => collect($this->oneAtATime($folder, $messages, fn (Message $message, bool $big) => $this->summary($message, $big), skipBig: true))
                 ->sortByDesc('uid')->values()->all(),
             'total' => $total,
         ];
@@ -361,15 +367,26 @@ class WebklexMailGateway implements MailGateway
      * @param  iterable<Message>  $messages  fetched without bodies
      * @return array<int, mixed>
      */
-    private function oneAtATime(string $folder, iterable $messages, \Closure $map): array
+    private function oneAtATime(string $folder, iterable $messages, \Closure $map, bool $skipBig = false): array
     {
         $box = $this->folder($folder);
         $results = [];
+        $sizes = $this->sizes($folder, collect($messages)->map(fn (Message $m) => (int) $m->getUid())->all());
 
         foreach ($messages as $message) {
             $uid = (int) $message->getUid();
+            $big = ($sizes[$uid] ?? 0) > self::BIG_EMAIL_BYTES;
+            if ($big && $skipBig) {
+                // A list line doesn't need the 20 MB of attachments: headers are enough.
+                $results[] = $map($message, true);
+
+                continue;
+            }
+            if ($big) {
+                $this->roomForBigEmail();
+            }
             $full = rescue(fn () => $box->query()->leaveUnread()->getMessageByUid($uid), null, report: false);
-            $results[] = $map($full ?? $message);
+            $results[] = $map($full ?? $message, false);
             unset($full);
 
             if (memory_get_usage() > 48 * 1024 * 1024) {
@@ -378,6 +395,39 @@ class WebklexMailGateway implements MailGateway
         }
 
         return $results;
+    }
+
+    /**
+     * Each email's size on the server (RFC822.SIZE), in one request.
+     *
+     * @param  array<int, int>  $uids
+     * @return array<int, int> uid => bytes; empty if the server didn't say
+     */
+    private function sizes(string $folder, array $uids): array
+    {
+        if ($uids === []) {
+            return [];
+        }
+
+        return rescue(function () use ($folder, $uids) {
+            $this->client()->openFolder($folder);
+            $data = $this->client()->getConnection()->sizes($uids, IMAP::ST_UID)->validatedData();
+
+            return array_map('intval', is_array($data) ? $data : []);
+        }, [], report: true);
+    }
+
+    /**
+     * Reading a big email (a 20 MB one with attachments) takes several times its
+     * size in PHP memory, past the usual 128 MB. Only that request gets more.
+     */
+    private function roomForBigEmail(): void
+    {
+        $limit = (string) ini_get('memory_limit');
+        $bytes = $limit === '-1' ? PHP_INT_MAX : (int) $limit * match (strtoupper(substr($limit, -1))) { 'G' => 1 << 30, 'M' => 1 << 20, 'K' => 1 << 10, default => 1 };
+        if ($bytes < self::BIG_EMAIL_MEMORY) {
+            ini_set('memory_limit', (string) self::BIG_EMAIL_MEMORY);
+        }
     }
 
     /** An IMAP quoted string. */
@@ -422,6 +472,9 @@ class WebklexMailGateway implements MailGateway
             $query->setFetchBody(false);
         }
 
+        if ($withBody) {
+            $this->roomForBigEmail();
+        }
         $message = rescue(fn () => $query->getMessageByUid($uid), null, report: false);
         if ($withBody) {
             $this->lastFetched = $message ? [$key, $message] : null;
@@ -431,10 +484,10 @@ class WebklexMailGateway implements MailGateway
     }
 
     /** @return array<string, mixed> */
-    private function summary(Message $message): array
+    private function summary(Message $message, bool $headersOnly = false): array
     {
         $from = $this->addresses($message->getFrom())[0] ?? ['name' => null, 'email' => null];
-        $text = $message->hasTextBody() ? $message->getTextBody() : strip_tags((string) ($message->hasHTMLBody() ? $message->getHTMLBody() : ''));
+        $text = $headersOnly ? '' : ($message->hasTextBody() ? $message->getTextBody() : strip_tags((string) ($message->hasHTMLBody() ? $message->getHTMLBody() : '')));
         $date = rescue(fn () => $message->getDate()->toDate(), null, report: false);
 
         return [
@@ -446,7 +499,8 @@ class WebklexMailGateway implements MailGateway
             'seen' => $this->hasFlag($message, 'seen'),
             'flagged' => $this->hasFlag($message, 'flagged'),
             'answered' => $this->hasFlag($message, 'answered'),
-            'has_attachments' => $message->hasAttachments(),
+            // Over 4 MB is attachments in practice; the list doesn't read the body to check.
+            'has_attachments' => $headersOnly ? true : $message->hasAttachments(),
             'snippet' => Str::limit(trim((string) preg_replace('/\s+/', ' ', html_entity_decode($text))), 140),
             'labels' => Labels::fromFlags($message->getFlags()->keys()->all()),
         ];
