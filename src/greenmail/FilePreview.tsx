@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, Copy, Download, Link2, Loader2, X } from "lucide-react";
-import { gm, gmBlobUrl, gmDownload } from "./api";
+import { gm, gmBlob, saveBlob } from "./api";
+import { cachedFile, emailForToken, saveFile } from "./offline";
 import { useFeedback } from "./feedback";
 import { formatBytes } from "./ui";
 
@@ -9,7 +10,17 @@ export type FileRef = { folder: string; uid: number; index: number; name: string
 
 const filePath = (file: FileRef, inline = false) => `/messages/${file.uid}/attachments/${file.index}?folder=${encodeURIComponent(file.folder)}${inline ? "&inline=1" : ""}`;
 
-export const downloadFile = (file: FileRef, token: string) => gmDownload(filePath(file), token, file.name);
+/** The attachment's bytes: kept on this device after the first download, so opening it again is instant. */
+async function fileBlob(file: FileRef, token: string, inline = false): Promise<Blob> {
+  const email = emailForToken(token);
+  const kept = await cachedFile(email, file.folder, file.uid, file.index);
+  if (kept) return kept;
+  const blob = await gmBlob(filePath(file, inline), token);
+  void saveFile(email, file.folder, file.uid, file.index, blob);
+  return blob;
+}
+
+export const downloadFile = (file: FileRef, token: string) => fileBlob(file, token).then((blob) => saveBlob(blob, file.name));
 
 /** A warning the reader sees before opening a risky file. */
 export function FileWarning({ text, className = "" }: { text: string; className?: string }) {
@@ -34,7 +45,9 @@ export function FilePreview({ file, token, onClose, onShare, onSessionError }: {
   useEffect(() => {
     let blobUrl: string | null = null;
     let cancelled = false;
-    gmBlobUrl(filePath(file, true), token)
+    fileBlob(file, token, true)
+      // Shown with the attachment's own type (previews are only offered for PDFs, pictures and text).
+      .then((blob) => URL.createObjectURL(mime ? new Blob([blob], { type: mime }) : blob))
       .then(async (made) => {
         blobUrl = made;
         if (cancelled) return;

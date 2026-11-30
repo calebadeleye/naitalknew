@@ -114,3 +114,24 @@ describe("Composer drafts save by themselves", () => {
     expect(drafts()).toHaveLength(0);
   });
 });
+
+describe("Composer attachment size", () => {
+  afterEach(() => cleanup());
+
+  it("attaches up to 25 MB in total and says which files were left out", async () => {
+    open();
+    const mb = (n: number, name: string) => {
+      const file = new File(["x"], name);
+      Object.defineProperty(file, "size", { value: n * 1024 * 1024 });
+      return file;
+    };
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [mb(10, "plan.pdf"), mb(12, "photos.zip"), mb(5, "video.mp4")] } });
+
+    expect(await screen.findByText(/video\.mp4 not attached: an email can carry up to 25 MB/)).toBeTruthy();
+    expect(screen.getByText("plan.pdf")).toBeTruthy();
+    expect(screen.getByText("photos.zip")).toBeTruthy();
+    expect(screen.queryByText("video.mp4")).toBeNull();
+  });
+});
+

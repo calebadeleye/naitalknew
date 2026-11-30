@@ -2,6 +2,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { BellRing, Bold, CalendarClock, ChevronDown, FileText, Italic, Link2, List, ListOrdered, Loader2, Paperclip, Quote, Send, Trash2, Underline, UserPlus, X } from "lucide-react";
 import { gm, type Attachment, type Contact, type Template } from "./api";
 import { useFeedback } from "./feedback";
+
+/** Attachments per email, in total (Gmail's limit too). The server checks it as well. */
+export const MAX_ATTACHMENTS_BYTES = 25 * 1024 * 1024;
 import { isOfflineError, queue } from "./offline";
 import { announceChange } from "./sync";
 import { useTemplates } from "./TemplatesView";
@@ -560,8 +563,20 @@ export function Composer({
           className="hidden"
           onChange={(event) => {
             const picked: File[] = event.target.files ? Array.from(event.target.files) : [];
-            setFiles([...files, ...picked].slice(0, 10));
             event.target.value = "";
+            // Like Gmail: 25 MB of attachments per email.
+            const kept: File[] = [...files];
+            let total = kept.reduce((sum, f) => sum + f.size, 0) + forwarded.reduce((sum, a) => sum + a.size, 0);
+            const tooBig: string[] = [];
+            for (const file of picked) {
+              if (kept.length >= 10 || total + file.size > MAX_ATTACHMENTS_BYTES) tooBig.push(file.name);
+              else {
+                kept.push(file);
+                total += file.size;
+              }
+            }
+            setFiles(kept);
+            if (tooBig.length) toast(`${tooBig.join(", ")} not attached: an email can carry up to 25 MB of attachments (10 files). Send big files in a separate email or by a shared link.`, "error");
           }}
         />
         <label className={`relative inline-flex items-center gap-1 rounded-lg p-2 ${remindDays ? "bg-[#eef8f1] text-[#14632f]" : "text-slate-600 hover:bg-slate-100"}`} title="Remind me if nobody replies">

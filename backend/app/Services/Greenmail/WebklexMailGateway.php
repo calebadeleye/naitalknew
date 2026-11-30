@@ -4,6 +4,7 @@ namespace App\Services\Greenmail;
 
 use App\Services\Greenmail\Exceptions\MailAuthenticationFailed;
 use App\Services\Greenmail\Exceptions\MailServerUnavailable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Throwable;
 use Webklex\PHPIMAP\Address;
@@ -28,9 +29,13 @@ class WebklexMailGateway implements MailGateway
     /** The last message read with its body in this request: [folder + uid key, message]. */
     private ?array $lastFetched = null;
 
+    /** The signed-in mailbox (list lines are cached per mailbox). */
+    private string $email = '';
+
     public function open(string $email, string $password): void
     {
         $this->lastFetched = null;
+        $this->email = strtolower($email);
         $config = config('greenmail.imap');
 
         $manager = new ClientManager([
@@ -140,8 +145,7 @@ class WebklexMailGateway implements MailGateway
         return [
             // webklex picks the newest page, but returns it in the server's
             // ascending FETCH order — newest first within the page too.
-            'messages' => collect($this->oneAtATime($folder, $messages, fn (Message $message, bool $big) => $this->summary($message, $big), skipBig: true))
-                ->sortByDesc('uid')->values()->all(),
+            'messages' => collect($this->cachedSummaries($folder, $messages))->sortByDesc('uid')->values()->all(),
             'total' => $total,
         ];
     }
@@ -395,6 +399,52 @@ class WebklexMailGateway implements MailGateway
         }
 
         return $results;
+    }
+
+    /**
+     * List lines for a page of emails. An email never changes once it is in a
+     * folder, so its line (sender, subject, preview) is read in full only the
+     * first time; after that only its flags come from the server. The app
+     * refreshes the list every 30 seconds, which used to download every email
+     * on the page each time.
+     *
+     * @param  iterable<Message>  $messages  fetched without bodies, with flags
+     * @return array<int, array<string, mixed>>
+     */
+    private function cachedSummaries(string $folder, iterable $messages): array
+    {
+        $messages = collect($messages)->values();
+        $keys = $messages->mapWithKeys(fn (Message $m) => [(int) $m->getUid() => $this->summaryKey($folder, $m)])->all();
+        $cached = $keys ? rescue(fn () => Cache::many(array_values($keys)), [], report: true) : [];
+
+        $missing = $messages->filter(fn (Message $m) => ! is_array($cached[$keys[(int) $m->getUid()]] ?? null));
+        $fresh = collect($this->oneAtATime($folder, $missing, fn (Message $message, bool $big) => $this->summary($message, $big), skipBig: true))->keyBy('uid');
+        if ($fresh->isNotEmpty()) {
+            rescue(fn () => Cache::putMany($fresh->mapWithKeys(fn (array $line, int $uid) => [$keys[$uid] => $line])->all(), now()->addDays(30)), null, report: true);
+        }
+
+        return $messages->map(function (Message $message) use ($keys, $cached, $fresh) {
+            $uid = (int) $message->getUid();
+            $line = $fresh->get($uid) ?? $cached[$keys[$uid]];
+
+            // Flags change (read, starred, labels): always the server's current ones.
+            return array_merge($line, [
+                'seen' => $this->hasFlag($message, 'seen'),
+                'flagged' => $this->hasFlag($message, 'flagged'),
+                'answered' => $this->hasFlag($message, 'answered'),
+                'labels' => Labels::fromFlags($message->getFlags()->keys()->all()),
+            ]);
+        })->all();
+    }
+
+    /** Mailbox + folder + UID, plus Message-ID and date so a reused UID can't match an old line. */
+    private function summaryKey(string $folder, Message $message): string
+    {
+        $header = $message->getHeader();
+
+        return 'gm-line:'.sha1(implode("\0", [
+            $this->email, $folder, (int) $message->getUid(), (string) $message->getMessageId(), (string) $header?->get('date'),
+        ]));
     }
 
     /**

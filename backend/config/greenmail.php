@@ -33,7 +33,8 @@ return [
     'remembered_max_days' => (int) env('GREENMAIL_REMEMBERED_MAX_DAYS', 90),
 
     'per_page' => 25,
-    'max_attachment_mb' => 20,
+    // Attachments per email, in total, like Gmail (the mail server takes emails up to 50 MB).
+    'max_attachment_mb' => 25,
 
     // ISPConfig reads the vacation reply's start/end times in the server's own zone.
     'server_timezone' => env('GREENMAIL_SERVER_TIMEZONE', 'Europe/Berlin'),

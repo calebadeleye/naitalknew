@@ -243,7 +243,7 @@ class MailController extends Controller
         $remindAt = $request->validate(['remind_at' => ['nullable', 'date', 'after:now', 'before:+1 year']], ['remind_at.after' => 'Pick a reminder time in the future.'])['remind_at'] ?? null;
 
         try {
-            $raw = $sender->send($session->email, $settings?->display_name, $session->password(), $data, $request->file('attachments', []), $this->forwardedAttachments($data));
+            $raw = $sender->send($session->email, $settings?->display_name, $session->password(), $data, $request->file('attachments', []), $this->forwardedAttachments($data, $request));
         } catch (TransportExceptionInterface $exception) {
             report($exception);
 
@@ -290,7 +290,7 @@ class MailController extends Controller
         abort_if(GreenmailScheduledMessage::query()->where('owner_email', $session->email)->where('status', 'scheduled')->count() >= (int) config('greenmail.max_scheduled'), 422, 'You already have the most emails waiting to be sent. Cancel one or wait for it to go out.');
 
         $settings = GreenmailSetting::query()->where('owner_email', $session->email)->first();
-        $raw = $sender->compose($session->email, $settings?->display_name, $data, $request->file('attachments', []), $this->forwardedAttachments($data));
+        $raw = $sender->compose($session->email, $settings?->display_name, $data, $request->file('attachments', []), $this->forwardedAttachments($data, $request));
         $path = 'greenmail-outbox/'.Str::uuid().'.eml';
         Storage::disk('local')->put($path, $raw);
 
@@ -363,7 +363,7 @@ class MailController extends Controller
         $settings = GreenmailSetting::query()->where('owner_email', $session->email)->first();
         $drafts = $this->folderForRole('drafts');
 
-        $raw = $sender->compose($session->email, $settings?->display_name, $data, $request->file('attachments', []), $this->forwardedAttachments($data));
+        $raw = $sender->compose($session->email, $settings?->display_name, $data, $request->file('attachments', []), $this->forwardedAttachments($data, $request));
         $this->mail()->append($drafts, $raw, ['\\Seen', '\\Draft']);
 
         // Drafts save by themselves as people type, each replacing the last: the new copy goes in
@@ -390,7 +390,7 @@ class MailController extends Controller
 
         $maxKb = (int) config('greenmail.max_attachment_mb') * 1024;
 
-        return $request->validate([
+        $data = $request->validate([
             'to' => [$requireRecipient ? 'required' : 'nullable', 'array', 'max:50'],
             'to.*' => ['email'],
             'cc' => ['nullable', 'array', 'max:50'],
@@ -411,7 +411,27 @@ class MailController extends Controller
             'forward_attachments.*' => ['integer', 'min:0'],
             'attachments' => ['nullable', 'array', 'max:10'],
             'attachments.*' => ['file', "max:{$maxKb}"],
-        ], ['to.required' => 'Add at least one recipient.']) + ['to' => [], 'subject' => '', 'html' => ''];
+        ], [
+            'to.required' => 'Add at least one recipient.',
+            'attachments.*.uploaded' => self::TOO_BIG,
+            'attachments.*.max' => self::TOO_BIG,
+        ]) + ['to' => [], 'subject' => '', 'html' => ''];
+
+        $uploaded = $this->uploadedBytes($request);
+        abort_if($uploaded > $maxKb * 1024, 422, self::TOO_BIG);
+        if ($uploaded > 4 * 1048576 || ! empty($data['forward_attachments'])) {
+            // Building a 25 MB email (encoded, then saved to Sent) takes a few times its size.
+            ini_set('memory_limit', '512M');
+        }
+
+        return $data;
+    }
+
+    private const TOO_BIG = 'An email can carry up to 25 MB of attachments in total. Send big files in a separate email or by a shared link.';
+
+    private function uploadedBytes(Request $request): int
+    {
+        return (int) collect($request->file('attachments', []))->sum(fn ($file) => $file->getSize());
     }
 
     /**
@@ -420,14 +440,15 @@ class MailController extends Controller
      *
      * @return array<int, array{name: string, mime: string, content: string}>
      */
-    private function forwardedAttachments(array $data): array
+    private function forwardedAttachments(array $data, Request $request): array
     {
         if (empty($data['forward_attachments']) || empty($data['forward_folder']) || empty($data['forward_uid'])) {
             return [];
         }
 
-        $limit = (int) config('greenmail.max_attachment_mb') * 1048576 * 2;
-        $total = 0;
+        // Shares the per-email allowance with the files uploaded alongside.
+        $limit = (int) config('greenmail.max_attachment_mb') * 1048576;
+        $total = $this->uploadedBytes($request);
         $files = [];
 
         foreach (array_unique($data['forward_attachments']) as $index) {
@@ -438,7 +459,7 @@ class MailController extends Controller
             }
 
             $total += strlen($file['content']);
-            abort_if($total > $limit, 422, 'The forwarded attachments are too large to send in one email.');
+            abort_if($total > $limit, 422, self::TOO_BIG);
             $files[] = $file;
         }
 

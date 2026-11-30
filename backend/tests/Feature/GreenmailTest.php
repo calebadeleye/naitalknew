@@ -243,6 +243,25 @@ class GreenmailTest extends TestCase
         $this->assertStringContainsString('contract.pdf', $this->mail->appended[0]['raw'], 'the Sent copy has it too');
     }
 
+    public function test_an_email_carries_up_to_25_mb_of_attachments_in_total_like_gmail(): void
+    {
+        $token = $this->signIn();
+        $send = fn (array $files, array $extra = []) => $this->gm($token)->post('/api/v1/greenmail/send', [
+            'to' => 'friend@example.com', 'subject' => 'Files', 'html' => '<p>Files</p>', 'attachments' => $files,
+        ] + $extra, ['Accept' => 'application/json']);
+
+        $send([UploadedFile::fake()->create('a.pdf', 12 * 1024), UploadedFile::fake()->create('b.pdf', 12 * 1024)])->assertCreated();
+
+        $send([UploadedFile::fake()->create('a.pdf', 15 * 1024), UploadedFile::fake()->create('b.pdf', 11 * 1024)])
+            ->assertStatus(422)->assertJsonPath('message', 'An email can carry up to 25 MB of attachments in total. Send big files in a separate email or by a shared link.');
+        $send([UploadedFile::fake()->create('huge.zip', 26 * 1024)])->assertStatus(422)->assertJsonFragment(['An email can carry up to 25 MB of attachments in total. Send big files in a separate email or by a shared link.']);
+
+        // Forwarded attachments share the same 25 MB.
+        $original = $this->mail->deliver('caleb@calebadeleye.com', ['subject' => 'Big', 'attachments' => [['name' => 'video.mp4', 'mime' => 'video/mp4', 'content' => str_repeat('x', 20 * 1048576)]]]);
+        $send([UploadedFile::fake()->create('more.pdf', 6 * 1024)], ['forward_folder' => 'INBOX', 'forward_uid' => $original, 'forward_attachments' => [0]])->assertStatus(422);
+        $this->assertCount(1, $this->sent);
+    }
+
     public function test_sending_needs_a_valid_recipient(): void
     {
         $token = $this->signIn();

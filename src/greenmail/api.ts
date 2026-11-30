@@ -114,24 +114,25 @@ export async function gm<T>(path: string, token: string, options: RequestInit = 
   return payload as T;
 }
 
-export async function gmDownload(path: string, token: string, filename: string): Promise<void> {
+/** A file from the API as a Blob. */
+export async function gmBlob(path: string, token: string): Promise<Blob> {
   const response = await fetch(`${LARAVEL_API_BASE_URL}/api/v1/greenmail${path}`, { headers: { "X-Greenmail-Token": token } });
-  if (!response.ok) throw new Error("Download failed.");
-  const url = URL.createObjectURL(await response.blob());
+  if (response.status === 401) throw new SessionExpired("Please sign in again.");
+  if (!response.ok) throw new Error(response.status === 404 ? "That file is no longer in your mailbox." : "The file could not be opened.");
+  return response.blob();
+}
+
+/** Saves a Blob as a file. */
+export function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
   link.click();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** The file itself (for previews), as a blob URL the caller must revoke. */
-export async function gmBlobUrl(path: string, token: string): Promise<string> {
-  const response = await fetch(`${LARAVEL_API_BASE_URL}/api/v1/greenmail${path}`, { headers: { "X-Greenmail-Token": token } });
-  if (response.status === 401) throw new SessionExpired("Please sign in again.");
-  if (!response.ok) throw new Error(response.status === 404 ? "That file is no longer in your mailbox." : "The file could not be opened.");
-  return URL.createObjectURL(await response.blob());
-}
+
 
 export type Address = { name: string | null; email: string };
 

@@ -10,13 +10,19 @@ import { announceChange, useOnChange } from "./sync";
  * Outbox and go out when the connection returns; anything the server refuses
  * stays there with the reason, to fix or delete.
  *
+ * Opened emails and downloaded attachments are also read from here first, so
+ * opening the same email again doesn't download it again (an email never
+ * changes once it has arrived).
+ *
  * Signing out of an account deletes everything kept for it.
  */
 
 const DB_NAME = "greenmail-offline";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const MAX_MESSAGES = 300; // per account, newest opened kept
 const MAX_LISTS = 60;
+const MAX_FILE_BYTES = 25 * 1024 * 1024; // bigger attachments are downloaded each time
+const MAX_FILES_BYTES = 200 * 1024 * 1024; // per account, newest kept
 
 export type ListPage = { messages: MessageSummary[]; total: number; page: number; last_page: number };
 
@@ -47,9 +53,11 @@ function db(): Promise<IDBDatabase> {
       const request = indexedDB.open(DB_NAME, DB_VERSION);
       request.onupgradeneeded = () => {
         const store = request.result;
-        store.createObjectStore("lists", { keyPath: "key" }).createIndex("email", "email");
-        store.createObjectStore("messages", { keyPath: "key" }).createIndex("email", "email");
-        store.createObjectStore("outbox", { keyPath: "id", autoIncrement: true }).createIndex("email", "email");
+        const has = (name: string) => store.objectStoreNames.contains(name);
+        if (!has("lists")) store.createObjectStore("lists", { keyPath: "key" }).createIndex("email", "email");
+        if (!has("messages")) store.createObjectStore("messages", { keyPath: "key" }).createIndex("email", "email");
+        if (!has("outbox")) store.createObjectStore("outbox", { keyPath: "id", autoIncrement: true }).createIndex("email", "email");
+        if (!has("files")) store.createObjectStore("files", { keyPath: "key" }).createIndex("email", "email");
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
@@ -138,10 +146,31 @@ export async function searchCached(email: string, folder: string, query: string)
   return [...found.values()].sort((a, b) => b.uid - a.uid);
 }
 
+type CachedFile = { key: string; email: string; savedAt: number; size: number; blob: Blob };
+const fileKey = (email: string, folder: string, uid: number, index: number) => `${email}|${folder}|${uid}|${index}`;
+
+/** The account a session token belongs to (attachments only know the token). */
+export const emailForToken = (token: string) => readAccounts().find((a) => a.token === token)?.email ?? "";
+
+export async function cachedFile(email: string, folder: string, uid: number, index: number): Promise<Blob | null> {
+  if (!keepsMail(email)) return null;
+  const row = await run<CachedFile>("files", "readonly", (store) => store.get(fileKey(email, folder, uid, index))).catch(() => undefined);
+  return row?.blob ?? null;
+}
+
+export async function saveFile(email: string, folder: string, uid: number, index: number, blob: Blob): Promise<void> {
+  if (!keepsMail(email) || blob.size > MAX_FILE_BYTES) return;
+  await run("files", "readwrite", (store) => store.put({ key: fileKey(email, folder, uid, index), email, savedAt: Date.now(), size: blob.size, blob } satisfies CachedFile)).catch(() => undefined);
+  const rows = (await allFor<CachedFile>("files", email).catch(() => [])).sort((a, b) => b.savedAt - a.savedAt);
+  let total = 0;
+  const old = rows.filter((row) => (total += row.size) > MAX_FILES_BYTES);
+  if (old.length) await run("files", "readwrite", (store) => old.forEach((row) => store.delete(row.key))).catch(() => undefined);
+}
+
 /** Everything kept for an account (on sign-out). */
 export async function forgetAccount(email: string): Promise<void> {
   if (!email) return;
-  for (const storeName of ["lists", "messages", "outbox"]) {
+  for (const storeName of ["lists", "messages", "outbox", "files"]) {
     const rows = await allFor<{ key?: string; id?: number }>(storeName, email).catch(() => []);
     await run(storeName, "readwrite", (store) => rows.forEach((row) => store.delete((row.key ?? row.id) as IDBValidKey))).catch(() => undefined);
   }

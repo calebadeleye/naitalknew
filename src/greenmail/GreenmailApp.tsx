@@ -528,6 +528,22 @@ function Mailbox({
 
     setSelectedUid(summary.uid);
     setCompose(null);
+
+    // Opened before on this device: show it straight away. The email itself never
+    // changes; read/star/labels come from the (fresh) list line.
+    const kept = await cachedMessage(accountEmail, folder, summary.uid);
+    if (kept) {
+      setIsLoadingMessage(false);
+      setMessage({ ...kept, seen: true, flagged: summary.flagged, answered: summary.answered, labels: summary.labels });
+      if (!summary.seen) {
+        setList((current) => current && { ...current, messages: current.messages.map((m) => (m.uid === summary.uid ? { ...m, seen: true } : m)) });
+        void gm(`/messages/${summary.uid}`, token, { method: "PATCH", body: JSON.stringify({ folder, seen: true }) })
+          .then(() => loadFolders())
+          .catch(handleError);
+      }
+      return;
+    }
+
     setIsLoadingMessage(true);
     try {
       const full = await gm<FullMessage>(`/messages/${summary.uid}?folder=${encodeURIComponent(folder)}`, token);
