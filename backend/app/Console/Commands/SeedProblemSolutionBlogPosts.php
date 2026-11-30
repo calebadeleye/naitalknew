@@ -7,9 +7,12 @@ use App\Services\Media\PexelsImageService;
 use Illuminate\Console\Command;
 
 /**
- * Four "you have this problem, here is the fix" articles, each ending at the
+ * "You have this problem, here is the fix" articles, each ending at the
  * NAI TALK service that solves it: "Not secure" → SSL, expired domain →
- * domain renewal, emails in spam → Green Mail, not found on Google → SEO.
+ * domain renewal, emails in spam → Green Mail, not found on Google → SEO,
+ * hacked website → Website Care Plans, online shopping scams → NaiPay,
+ * missed customer calls → NAI TALK Voice, vanished web designer → domain
+ * transfer and Website Care Plans.
  *
  * Safe to run again to update the text: the publish date and a cover photo
  * already chosen are kept. The cover is picked from Pexels on the first run
@@ -20,7 +23,7 @@ class SeedProblemSolutionBlogPosts extends Command
 {
     protected $signature = 'blog:seed-problem-solution-posts';
 
-    protected $description = 'Create or update the four problem/solution articles (Not secure, expired domain, emails in spam, not on Google).';
+    protected $description = 'Create or update the problem/solution articles (Not secure, expired domain, emails in spam, not on Google, hacked website, shopping scams, missed calls, vanished web designer).';
 
     public const POSTS = [
         [
@@ -54,6 +57,38 @@ class SeedProblemSolutionBlogPosts extends Command
             'seo_title' => "Why Can't Customers Find My Business on Google? 10 Fixes",
             'seo_description' => "Website live but invisible on Google? See 10 common reasons Nigerian businesses don't show up in search, how to check yours and what actually fixes it.",
             'image_query' => 'google search smartphone',
+        ],
+        [
+            'slug' => 'my-website-was-hacked-what-to-do-now',
+            'title' => 'My Website Was Hacked: What to Do Now (and How to Prevent It)',
+            'excerpt' => 'Redirects to betting sites, a red Google warning or a defaced home page? Learn the signs your website has been hacked, what to do in the first hour, how to clean it up properly and how to stop it happening again.',
+            'seo_title' => 'Website Hacked? What to Do Now and How to Prevent It',
+            'seo_description' => 'Signs your website has been hacked, what to do in the first hour, how to clean it up and get Google warnings removed, and how backups keep you safe.',
+            'image_query' => 'hacker computer code dark',
+        ],
+        [
+            'slug' => 'how-to-avoid-online-shopping-scams-in-nigeria',
+            'title' => 'How to Avoid Online Shopping Scams in Nigeria',
+            'excerpt' => '"Send the money first and I\'ll dispatch today." Learn the most common online shopping scams in Nigeria, the warning signs, the checks to do before you pay, and how escrow keeps your money safe until the item arrives.',
+            'seo_title' => 'How to Avoid Online Shopping Scams in Nigeria (2026 Guide)',
+            'seo_description' => 'Paid a seller who disappeared? Learn the common online shopping scams in Nigeria, the warning signs, checks before you pay and how escrow protects you.',
+            'image_query' => 'online shopping phone payment',
+        ],
+        [
+            'slug' => 'missing-customer-calls-how-to-stop-losing-business',
+            'title' => 'Missing Customer Calls? How to Stop Losing Business',
+            'excerpt' => 'When your business number is one person\'s phone, every busy line, dead battery and day off is a lost customer. Learn why businesses miss calls, what it costs, and how to get a proper line your whole team can answer.',
+            'seo_title' => 'Missing Customer Calls? How to Stop Losing Business',
+            'seo_description' => 'Busy lines, switched-off phones and no call-backs cost Nigerian businesses sales daily. See the fixes, and get a business line your whole team can answer.',
+            'image_query' => 'customer service headset laptop',
+        ],
+        [
+            'slug' => 'web-designer-disappeared-how-to-take-back-control-of-your-website',
+            'title' => 'Web Designer Disappeared? How to Take Back Control of Your Website',
+            'excerpt' => 'Your developer is unreachable and you have no login for your website, hosting or domain. Learn how to find out what you own, gather proof, get access back, transfer your domain and make sure it never happens again.',
+            'seo_title' => 'Web Designer Disappeared? Take Back Your Website & Domain',
+            'seo_description' => 'Locked out after your web designer vanished? Find out what you own, get your website, hosting and domain back into your name, and keep them safe for good.',
+            'image_query' => 'locked laptop office',
         ],
     ];
 

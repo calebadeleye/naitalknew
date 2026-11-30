@@ -341,6 +341,30 @@ const DEFAULT_POST_CTA: PostCta = {
 
 /** Posts about something specific end with a call to action for it, not the generic website one. */
 const POST_CTAS: Record<string, PostCta> = {
+  "my-website-was-hacked-what-to-do-now": {
+    title: "Want your website online, secure and backed up?",
+    text: "Website Care Plans from ₦25,000 a year: hosting, SSL, backups and recovery support. Hacked right now? Contact us.",
+    primary: { label: "See Website Care Plans", href: "/website-care-plans" },
+    secondary: { label: "Get Help Now", href: "/contact" },
+  },
+  "how-to-avoid-online-shopping-scams-in-nigeria": {
+    title: "Buying from someone you don't know?",
+    text: "NaiPay holds the money until you confirm delivery. One 1.5% fee, shared by buyer and seller.",
+    primary: { label: "Open NaiPay", href: "https://naipay.naitalk.com" },
+    secondary: { label: "How NaiPay Works", href: "/blog/introducing-naipay-escrow-safe-payments-for-nigerian-buyers-and-sellers" },
+  },
+  "missing-customer-calls-how-to-stop-losing-business": {
+    title: "Ready for a business line your whole team can answer?",
+    text: "A Nigerian number answered in the browser, with call queues, missed-call lists and recordings. Prepaid per minute.",
+    primary: { label: "Request a Number", href: "https://voice.naitalk.com" },
+    secondary: { label: "Talk to Us", href: "/contact" },
+  },
+  "web-designer-disappeared-how-to-take-back-control-of-your-website": {
+    title: "Locked out of your own website?",
+    text: "We'll help you find where your domain and hosting are, move them into your name and keep them safe.",
+    primary: { label: "Get Help Now", href: "/contact" },
+    secondary: { label: "Transfer Your Domain", href: "/domain-transfer" },
+  },
   "why-does-my-website-say-not-secure-and-how-to-fix-it": {
     title: "Want the padlock without the stress?",
     text: "One year of SSL for one website, ₦15,000. Hosted anywhere. Our team sets it up for you.",

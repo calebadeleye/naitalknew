@@ -8,12 +8,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
-/** The four problem/solution articles: published with SEO fields, linking to the service that fixes the problem and to each other. */
+/** The problem/solution articles: published with SEO fields, linking to the service that fixes the problem and to each other. */
 class ProblemSolutionBlogPostsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_command_publishes_all_four_with_seo_fields_and_keeps_date_and_cover_on_a_second_run(): void
+    public function test_the_command_publishes_every_post_with_seo_fields_and_keeps_date_and_cover_on_a_second_run(): void
     {
         config(['services.pexels.api_key' => 'test-key']);
         Http::fake(['api.pexels.com/*' => Http::response(['photos' => [[
@@ -40,7 +40,7 @@ class ProblemSolutionBlogPostsTest extends TestCase
         Http::fake(['api.pexels.com/*' => Http::response([], 500)]);
         $this->artisan('blog:seed-problem-solution-posts')->assertSuccessful();
 
-        $this->assertSame(4, BlogPost::query()->count());
+        $this->assertSame(count(SeedProblemSolutionBlogPosts::POSTS), BlogPost::query()->count());
         foreach (BlogPost::query()->get() as $post) {
             $this->assertTrue($dates[$post->slug]->equalTo($post->published_at), 'running it again keeps the publish date');
             $this->assertSame('https://images.pexels.com/photos/123/pexels-photo-123.jpeg', $post->featured_image_url, 'and the cover');
@@ -68,9 +68,14 @@ class ProblemSolutionBlogPostsTest extends TestCase
             'domain-expired-how-to-get-your-website-and-email-back' => '](/domain-renewal)',
             'why-are-my-business-emails-going-to-spam-and-how-to-fix-it' => '](/business-email-hosting)',
             'why-cant-customers-find-my-business-on-google' => '](/seo-services)',
+            'my-website-was-hacked-what-to-do-now' => '](/website-care-plans)',
+            'how-to-avoid-online-shopping-scams-in-nigeria' => '](https://naipay.naitalk.com)',
+            'missing-customer-calls-how-to-stop-losing-business' => '](https://voice.naitalk.com)',
+            'web-designer-disappeared-how-to-take-back-control-of-your-website' => '](/domain-transfer)',
         ];
         $slugs = array_column(SeedProblemSolutionBlogPosts::POSTS, 'slug');
         $this->assertSame(array_keys($expectedServiceLinks), $slugs);
+        $publishedArticles = array_map(fn ($file) => basename($file, '.md'), glob(resource_path('blog-posts/*.md')));
 
         foreach ($expectedServiceLinks as $slug => $link) {
             $content = file_get_contents(resource_path("blog-posts/{$slug}.md"));
@@ -79,7 +84,7 @@ class ProblemSolutionBlogPostsTest extends TestCase
             preg_match_all('#\]\(/blog/([^)]+)\)#', $content, $matches);
             $this->assertNotEmpty($matches[1], "{$slug} links to another article");
             foreach ($matches[1] as $linked) {
-                $this->assertContains($linked, $slugs, "{$slug} links to /blog/{$linked}");
+                $this->assertContains($linked, $publishedArticles, "{$slug} links to /blog/{$linked}");
             }
         }
     }
