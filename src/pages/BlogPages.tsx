@@ -170,7 +170,7 @@ export const BlogCard: React.FC<{ post: PublicBlogSummary }> = ({ post }) => {
       />
       <div className="flex flex-1 flex-col p-5">
         <h3 className="text-lg font-black text-[#07111f] transition group-hover:text-primary">{post.title}</h3>
-        <p className="mt-2 flex-1 text-sm leading-6 text-[#596273]">{post.excerpt}</p>
+        <p data-written-content className="mt-2 flex-1 text-sm leading-6 text-[#596273]">{post.excerpt}</p>
         <div className="mt-4 flex items-center justify-between border-t border-black/8 pt-4 text-xs font-bold text-[#596273]">
           <span>{post.author_name} · {post.published_at ? <time dateTime={post.published_at}>{formatDate(post.published_at)}</time> : ""}</span>
           <span className="inline-flex items-center gap-1 text-primary">
@@ -495,7 +495,7 @@ export function BlogDetailPage({ slug }: { slug: string }) {
             className="mt-6 aspect-[16/9] w-full rounded-2xl object-cover"
           />
 
-          <div className="prose-content mt-8 grid gap-5 text-base leading-8 text-[#334138]">
+          <div data-written-content className="prose-content mt-8 grid gap-5 text-base leading-8 text-[#334138]">
             {post.content.split(/\n{2,}/).map((block, index) => {
               const trimmed = block.trim();
               const image = trimmed.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);

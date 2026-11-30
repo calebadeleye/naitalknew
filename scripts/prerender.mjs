@@ -29,6 +29,7 @@ import path from "path";
 import axios from "axios";
 import dotenv from "dotenv";
 import { INDEXABLE_STATIC_PATHS, prerenderedRelativeFilePath } from "../src/seo/publicRoutes.mjs";
+import { isSettled } from "./prerenderSettle.mjs";
 
 // Run standalone by deploy.sh (not through server.js, which is the only
 // other place that currently loads this file), so it needs its own .env
@@ -109,15 +110,6 @@ async function fetchAllBlogSlugs() {
 async function fetchAllKbSlugs() {
   const { data } = await axios.get(`${LARAVEL_API_URL}/api/v1/public/knowledge-base`, { timeout: 8000 });
   return (data.groups || []).flatMap((group) => (group.articles || []).map((article) => article.slug));
-}
-
-function isSettled(rootEl) {
-  if (!rootEl.querySelector("h1")) return false;
-  // Covers every page's "Loading ..." placeholder for its async content
-  // block (plan cards, pricing table, post list, FAQ groups, ...) without
-  // hardcoding each page's exact loading copy. Word-boundaried so it
-  // doesn't false-positive on copy like "Uploading proof of payment".
-  return !/\bloading\b/i.test(rootEl.textContent || "");
 }
 
 async function renderRoute(vite, route) {

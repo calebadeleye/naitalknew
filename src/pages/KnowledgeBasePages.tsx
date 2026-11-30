@@ -453,7 +453,7 @@ export function KnowledgeBaseArticlePage({ slug }: { slug: string }) {
               Last updated {article.last_updated_at ? <time dateTime={article.last_updated_at}>{formatDate(article.last_updated_at)}</time> : "recently"}
             </p>
 
-            <div className="mt-8 grid gap-5 text-base leading-8 text-[#334138]">
+            <div data-written-content className="mt-8 grid gap-5 text-base leading-8 text-[#334138]">
               {blocks.map((block, index) => (
                 <section key={index} id={block.id} className="scroll-mt-28">
                   {block.heading && <h2 className="mb-2 text-xl font-black text-[#07111f]">{block.heading}</h2>}
