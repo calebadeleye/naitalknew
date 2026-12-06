@@ -3,6 +3,7 @@ import { trackPageView } from "../lib/analytics";
 
 export type AdminSectionId =
   | "dashboard"
+  | "naitalkServices"
   | "analytics"
   | "naigrowth"
   | "logo"
@@ -33,6 +34,7 @@ export type AdminSectionId =
 
 const SECTION_PATHS: Record<AdminSectionId, string> = {
   dashboard: "",
+  naitalkServices: "naitalk-services",
   analytics: "analytics",
   naigrowth: "naigrowth",
   logo: "logo",

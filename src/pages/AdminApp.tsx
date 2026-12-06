@@ -79,6 +79,7 @@ import {
   Wifi,
   X,
   Zap,
+  LayoutGrid,
 } from "lucide-react";
 import { useToast } from "../toast/ToastProvider";
 import { useSeo } from "../seo/useSeo";
@@ -120,6 +121,7 @@ import { AdminSupportInbox } from "../admin/AdminSupportInbox";
 import { PaymentMethodsPanel } from "../admin/PaymentMethodsPanel";
 import { GlobalBlockedIpsPanel } from "../admin/GlobalBlockedIpsPanel";
 import { NaitalkCallPanel } from "../admin/NaitalkCallPanel";
+import { NaitalkServicesPanel } from "../admin/NaitalkServicesPanel";
 import { AreaThemeToggle, useAreaTheme } from "../shared/areaTheme";
 import { useTicketsNeedingReply } from "../admin/useTicketsNeedingReply";
 
@@ -4680,6 +4682,7 @@ export const adminSectionGroups: Array<{ label: string; sections: AdminSectionDe
     label: "Overview",
     sections: [
       { id: "dashboard", label: "Dashboard", icon: BarChart3 },
+      { id: "naitalkServices", label: "NAI TALK Services", icon: LayoutGrid },
       { id: "analytics", label: "Analytics", icon: Activity },
       { id: "naigrowth", label: "NaiGrowth", icon: Bot },
     ],
@@ -6640,6 +6643,8 @@ export function AdminApp() {
         {activeSection === "sslCertificates" && !routeClientId && !routeServiceId && <AdminSslCertificatesPage adminToken={adminToken} />}
 
         {activeSection === "naitalkCall" && !routeClientId && !routeServiceId && <NaitalkCallPanel adminToken={adminToken} />}
+
+        {activeSection === "naitalkServices" && !routeClientId && !routeServiceId && <NaitalkServicesPanel />}
 
         {activeSection === "domainAssignments" && !routeClientId && !routeServiceId && <AdminDomainAssignmentPage adminToken={adminToken} />}
 
