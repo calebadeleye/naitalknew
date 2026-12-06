@@ -36,6 +36,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // One IMAP connection per request, shared by the middleware that opens
         // it and the controller that uses it.
+        $this->app->singleton(\App\Services\Sso\SigningKey::class, fn () => new \App\Services\Sso\SigningKey((string) config('sso.key_path')));
+
         $this->app->scoped(MailGateway::class, fn ($app) => $app->environment('testing') ? new FakeMailGateway : new WebklexMailGateway);
 
         $this->app->bind(IspConfigClient::class, function ($app) {
@@ -76,6 +78,13 @@ class AppServiceProvider extends ServiceProvider
         config(['dompdf.options.enable_font_subsetting' => true]);
 
         RateLimiter::for('login', fn ($request) => Limit::perMinute(6)->by(strtolower((string) $request->input('email')).'|'.$request->ip()));
+
+        RateLimiter::for('sso-login', fn ($request) => [
+            Limit::perMinute(5)->by('e:'.strtolower((string) $request->input('email')).'|'.$request->ip()),
+            Limit::perMinute(20)->by('ip:'.$request->ip()),
+        ]);
+        RateLimiter::for('sso-code', fn ($request) => Limit::perMinute(6)->by(($request->hasSession() ? $request->session()->getId() : '').'|'.$request->ip()));
+        RateLimiter::for('sso-token', fn ($request) => Limit::perMinute(30)->by($request->ip()));
 
         RateLimiter::for('register', fn ($request) => Limit::perMinute(6)->by($request->ip()));
 

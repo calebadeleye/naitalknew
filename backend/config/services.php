@@ -72,6 +72,12 @@ return [
         'webhook_secret' => env('SPACESHIP_WEBHOOK_SECRET'),
     ],
 
+    // Phone alerts (same ntfy topic as the server watchdogs). Unset = no pushes.
+    'ntfy' => [
+        'url' => env('NTFY_URL'),
+        'token' => env('NTFY_TOKEN'),
+    ],
+
     // Cloudflare Turnstile on sign-up. With no secret key set the check is off,
     // so it can be deployed before the widget exists in the Cloudflare dashboard.
     'turnstile' => [

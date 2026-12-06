@@ -47,6 +47,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'password',
         'remember_token',
         'verification_code',
+        'totp_secret',
     ];
 
     /**
@@ -63,7 +64,20 @@ class User extends Authenticatable implements MustVerifyEmail
             'password' => 'hashed',
             'two_factor_enabled' => 'boolean',
             'login_alerts_enabled' => 'boolean',
+            'totp_secret' => 'encrypted',
+            'totp_confirmed_at' => 'datetime',
         ];
+    }
+
+    /** True once the person has confirmed an authenticator app for NAI TALK sign-in. */
+    public function hasTotp(): bool
+    {
+        return $this->totp_confirmed_at !== null && $this->totp_secret !== null;
+    }
+
+    public function isAdmin(): bool
+    {
+        return in_array($this->role, ['super_admin', 'admin_staff'], true);
     }
 
     public function client(): HasOne

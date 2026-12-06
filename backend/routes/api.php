@@ -105,6 +105,15 @@ Route::prefix('v1')->group(function (): void {
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:register');
     Route::get('/auth/turnstile', fn () => response()->json(['site_key' => \App\Services\Turnstile::enabled() ? config('services.turnstile.site_key') : null]));
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
+
+    // NAI TALK sign-in: machine endpoints (stateless) and the main admin as its first client.
+    Route::prefix('sso')->group(function (): void {
+        Route::get('/.well-known/openid-configuration', [\App\Http\Controllers\Sso\OidcController::class, 'discovery']);
+        Route::get('/jwks', [\App\Http\Controllers\Sso\OidcController::class, 'jwks']);
+        Route::post('/token', [\App\Http\Controllers\Sso\OidcController::class, 'token'])->middleware('throttle:sso-token');
+    });
+    Route::get('/auth/sso/config', [\App\Http\Controllers\Api\AdminSsoController::class, 'config']);
+    Route::post('/auth/sso', [\App\Http\Controllers\Api\AdminSsoController::class, 'signIn'])->middleware('throttle:sso-token');
     Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
 
     // Greenmail (webmail for hosted mailboxes). Signed in with the mailbox's own
@@ -122,7 +131,13 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/unsubscribe/{token}', [GreenmailUnsubscribeController::class, 'store'])->middleware('throttle:30,1');
         Route::get('/shared/{token}', GreenmailSharedFileController::class)->middleware('throttle:60,1');
 
+        // NAI TALK sign-in: opens only mailboxes the person linked while signed in with the mailbox password.
+        Route::get('/sso/config', [\App\Http\Controllers\Api\Greenmail\SsoController::class, 'config']);
+        Route::post('/sso/session', [\App\Http\Controllers\Api\Greenmail\SsoController::class, 'signIn'])->middleware('throttle:sso-token');
+
         Route::middleware('greenmail')->group(function (): void {
+            Route::post('/sso/link', [\App\Http\Controllers\Api\Greenmail\SsoController::class, 'link'])->middleware('throttle:sso-token');
+            Route::post('/sso/unlink', [\App\Http\Controllers\Api\Greenmail\SsoController::class, 'unlink']);
             Route::get('/session', [GreenmailSessionController::class, 'show']);
             Route::delete('/session', [GreenmailSessionController::class, 'destroy']);
             Route::put('/settings', [GreenmailSettingsController::class, 'update']);
@@ -376,6 +391,7 @@ Route::prefix('v1')->group(function (): void {
         });
 
         Route::middleware('role:super_admin,admin_staff')->prefix('admin')->group(function (): void {
+            Route::get('/sso/audit', [\App\Http\Controllers\Api\AdminSsoController::class, 'audit'])->middleware('role:super_admin');
             Route::get('/dashboard', AdminDashboardController::class);
             Route::get('/billing/renewals-overview', [ChurnAnalyticsController::class, 'overview']);
             Route::get('/ssl-certificates', [SslCertificateController::class, 'index']);

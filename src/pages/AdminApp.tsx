@@ -124,6 +124,7 @@ import { NaitalkCallPanel } from "../admin/NaitalkCallPanel";
 import { NaitalkServicesPanel } from "../admin/NaitalkServicesPanel";
 import { AreaThemeToggle, useAreaTheme } from "../shared/areaTheme";
 import { useTicketsNeedingReply } from "../admin/useTicketsNeedingReply";
+import { completeAdminSso, isSsoCallback, startAdminSso } from "../admin/adminSso";
 
 export const adminMetrics = [
   { label: "Total Revenue", value: "₦5,420,000", delta: "15.2%", icon: Wallet, tone: "lime" },
@@ -5042,6 +5043,9 @@ export function AdminApp() {
   const [isUploading, setIsUploading] = useState("");
   const [message, setMessage] = useState("");
   const [login, setLogin] = useState({ username: "", password: "" });
+  const [totpCode, setTotpCode] = useState("");
+  const [showPasswordLogin, setShowPasswordLogin] = useState(false);
+  const [isSsoStarting, setIsSsoStarting] = useState(false);
   const [authView, setAuthView] = useState<"login" | "forgot" | "reset">("login");
   const [forgotEmail, setForgotEmail] = useState("");
   const [resetForm, setResetForm] = useState({ email: "", token: "", password: "", password_confirmation: "" });
@@ -5642,6 +5646,29 @@ export function AdminApp() {
   };
 
   useEffect(() => {
+    // Back from NAI TALK sign-in with a one-time code.
+    if (isSsoCallback()) {
+      completeAdminSso(window.location.search)
+        .then(async (data) => {
+          if (!["super_admin", "admin_staff"].includes(data.user.role)) {
+            throw new Error("This account does not have admin access.");
+          }
+          sessionStorage.setItem("naitalk_laravel_admin_token", data.token);
+          setAdminToken(data.token);
+          setIsAuthenticated(true);
+          await Promise.all([loadContent(), loadAdminDashboard(data.token)]);
+        })
+        .catch(async (error) => {
+          setMessage(error instanceof Error ? error.message : "Sign-in did not complete.");
+          await loadContent();
+        })
+        .finally(() => {
+          window.history.replaceState(null, "", "/admin");
+          setIsBooting(false);
+        });
+      return;
+    }
+
     if (!adminToken) {
       loadContent().finally(() => setIsBooting(false));
       return;
@@ -5698,6 +5725,7 @@ export function AdminApp() {
         body: JSON.stringify({
           email: login.username,
           password: login.password,
+          totp_code: totpCode || undefined,
           device_name: "naitalk-react-admin",
         }),
       });
@@ -5708,10 +5736,22 @@ export function AdminApp() {
 
       sessionStorage.setItem("naitalk_laravel_admin_token", data.token);
       setAdminToken(data.token);
+      setTotpCode("");
       setIsAuthenticated(true);
       await Promise.all([loadContent(), loadAdminDashboard(data.token)]);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Login failed");
+    }
+  };
+
+  const handleSsoSignIn = async () => {
+    setMessage("");
+    setIsSsoStarting(true);
+    try {
+      await startAdminSso();
+    } catch (error) {
+      setIsSsoStarting(false);
+      setMessage(error instanceof Error ? error.message : "NAI TALK sign-in could not start.");
     }
   };
 
@@ -5918,7 +5958,7 @@ export function AdminApp() {
   }
 
   if (!isAuthenticated) {
-    const authMessageClass = /fail|could not|invalid|incorrect|expired|must be|do not match|enter a valid/i.test(message)
+    const authMessageClass = /fail|could not|invalid|incorrect|expired|must be|do not match|enter a valid|refused|no access|did not|not an admin|sign in with|enter the code|unauthenticated/i.test(message)
       ? "form-message error mt-4"
       : "form-message success mt-4";
 
@@ -5935,7 +5975,21 @@ export function AdminApp() {
                 <p className="mt-1 text-sm text-white/55">NAITALK content management</p>
               </div>
             </div>
-            <label className="admin-field">
+            <button type="button" className="btn-primary w-full justify-center" onClick={handleSsoSignIn} disabled={isSsoStarting}>
+              {isSsoStarting ? "Opening NAI TALK sign-in…" : "Sign in with NAI TALK"}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              className="auth-link mt-4 w-full text-center text-sm text-white/55 hover:text-white"
+              aria-expanded={showPasswordLogin}
+              onClick={() => setShowPasswordLogin((open) => !open)}
+            >
+              {showPasswordLogin ? "Hide emergency password sign-in" : "Emergency password sign-in"}
+            </button>
+            {showPasswordLogin && (
+            <>
+            <label className="admin-field mt-4">
               <span>Admin email</span>
               <input
                 value={login.username}
@@ -5955,8 +6009,18 @@ export function AdminApp() {
                 required
               />
             </label>
-            <button type="submit" className="btn-primary mt-3 w-full justify-center">
-              Login
+            <label className="admin-field">
+              <span>Authenticator code (once set up)</span>
+              <input
+                value={totpCode}
+                onChange={(event) => setTotpCode(event.target.value)}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+              />
+            </label>
+            <button type="submit" className="btn-outline mt-3 w-full justify-center">
+              Sign in with password
               <ArrowRight className="h-4 w-4" />
             </button>
             <button
@@ -5970,6 +6034,8 @@ export function AdminApp() {
             >
               Forgot password?
             </button>
+            </>
+            )}
             {message && <p className={authMessageClass}>{message}</p>}
           </form>
         )}

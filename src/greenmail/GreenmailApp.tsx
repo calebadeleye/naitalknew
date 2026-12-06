@@ -53,6 +53,7 @@ import { NotificationPrompt } from "./NotificationPrompt";
 import { useAppUpdate, useHoldReload } from "./appUpdate";
 import { InstallHelp } from "./InstallHelp";
 import { LoginScreen } from "./LoginScreen";
+import { completeGreenmailSso, isGreenmailSsoCallback } from "./greenmailSso";
 import { currentDomain, useGreenmailAppShell, useInstall } from "./pwa";
 import { MessageReader, type ReaderAction } from "./MessageReader";
 import { NotesView } from "./NotesView";
@@ -143,6 +144,25 @@ function AccountsShell({ domain, onInstall }: { domain: string; onInstall: (() =
   const refresh = useCallback(() => {
     const next = readAccounts();
     setAccounts((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
+  }, []);
+
+  // Back from NAI TALK sign-in (opening linked mailboxes, or linking this one).
+  useEffect(() => {
+    if (!isGreenmailSsoCallback()) return;
+    completeGreenmailSso(window.location.search)
+      .then(({ message, openToken }) => {
+        refresh();
+        if (openToken) {
+          setActiveToken(openToken);
+          setToken(openToken);
+          toast(message, "info");
+        } else {
+          setNotice(message);
+        }
+      })
+      .catch((error) => setNotice(error instanceof Error ? error.message : "NAI TALK sign-in did not complete."))
+      .finally(() => window.history.replaceState(null, "", "/greenmail"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const switchTo = useCallback(

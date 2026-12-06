@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ArrowLeft, Download, Eye, EyeOff, KeyRound, Loader2, LockKeyhole } from "lucide-react";
 import { gm, storeToken } from "./api";
+import { startGreenmailSso } from "./greenmailSso";
 import { rememberedEmail, rememberSignIn } from "./pwa";
 import { PasswordField } from "./SettingsTabs";
 import { Brand } from "./ui";
@@ -160,6 +161,16 @@ export function LoginScreen({
             </button>
           )}
         </form>
+        <button
+          type="button"
+          className="mt-3 w-full rounded-lg border border-slate-300 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          onClick={() => {
+            setError(null);
+            startGreenmailSso("signin").catch((err) => setError(err instanceof Error ? err.message : "NAI TALK sign-in could not start."));
+          }}
+        >
+          NAI TALK staff? Sign in with NAI TALK
+        </button>
         {onInstall && (
           <button type="button" onClick={onInstall} className="mx-auto mt-4 flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-[#15803d] hover:bg-white">
             <Download className="h-4 w-4" /> Install Green Mail on this device

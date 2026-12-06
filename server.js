@@ -559,6 +559,13 @@ async function startServer() {
   });
 
   app.post("/api/admin/login", (req, res) => {
+    // Old shared username/password for site content. The admin app signs in through
+    // Laravel (NAI TALK sign-in), whose tokens requireAdmin already accepts, so this
+    // stays off unless LEGACY_CONTENT_ADMIN_LOGIN=on is set as a break-glass.
+    if (process.env.LEGACY_CONTENT_ADMIN_LOGIN !== "on") {
+      return res.status(410).json({ error: "Sign in through the NAI TALK admin" });
+    }
+
     const username = process.env.ADMIN_USERNAME || "admin";
     const password = process.env.ADMIN_PASSWORD || "admin123";
 

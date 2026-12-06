@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Bell, BellOff, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, Mail, Smartphone, Volume2, VolumeX } from "lucide-react";
 import { gm, type Me } from "./api";
+import { startGreenmailSso } from "./greenmailSso";
 import { useFeedback } from "./feedback";
 import { currentDomain } from "./pwa";
 import { checkDevice, disableHere, enableHere, isEnabledHere, pushSupport, sendTestHere, type DeviceCheck, type PushSupport } from "./push";
@@ -108,6 +109,27 @@ export function SecurityTab({ token, me, onMeChanged }: { token: string; me: Me;
           </button>
         </div>
       </form>
+
+      <div className="grid gap-2 border-t border-slate-200 pt-5">
+        <h3 className="flex items-center gap-2 text-sm font-black text-slate-900"><KeyRound className="h-4 w-4 text-[#1f9d4c]" /> NAI TALK sign-in (staff)</h3>
+        <p className="text-xs text-slate-500">Link this mailbox to your NAI TALK sign-in to open it next time without its password. Only NAI TALK staff with access to Green Mail can link mailboxes.</p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            onClick={() => void gm<{ message: string }>("/sso/unlink", token, { method: "POST" }).then((r) => toast(r.message, "info")).catch((e) => toast(e instanceof Error ? e.message : "Could not unlink.", "error"))}
+          >
+            Unlink
+          </button>
+          <button
+            type="button"
+            className="rounded-lg bg-[#1f9d4c] px-4 py-2 text-sm font-bold text-white"
+            onClick={() => void startGreenmailSso("link", token).catch((e) => toast(e instanceof Error ? e.message : "NAI TALK sign-in could not start.", "error"))}
+          >
+            Link to NAI TALK sign-in
+          </button>
+        </div>
+      </div>
 
       <div className="grid gap-3 border-t border-slate-200 pt-5">
         <h3 className="flex items-center gap-2 text-sm font-black text-slate-900"><Mail className="h-4 w-4 text-[#1f9d4c]" /> Recovery email</h3>
