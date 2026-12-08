@@ -135,3 +135,17 @@ describe("Composer attachment size", () => {
   });
 });
 
+describe("Composer blocked file types", () => {
+  afterEach(() => cleanup());
+
+  it("won't attach programs or scripts and says why", async () => {
+    open();
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(["%PDF"], "report.pdf"), new File(["MZ"], "setup.EXE"), new File(["MZ"], "invoice.pdf.exe")] } });
+
+    expect(await screen.findByText(/setup\.EXE, invoice\.pdf\.exe can't be attached: program and script files/)).toBeTruthy();
+    expect(screen.getByText("report.pdf")).toBeTruthy();
+    expect(screen.queryByText("setup.EXE")).toBeNull();
+  });
+});
+

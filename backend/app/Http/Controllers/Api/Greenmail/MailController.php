@@ -7,6 +7,7 @@ use App\Models\Greenmail\GreenmailContact;
 use App\Models\Greenmail\GreenmailScheduledMessage;
 use App\Models\Greenmail\GreenmailSetting;
 use App\Services\Greenmail\AttachmentIndex;
+use App\Services\Greenmail\BlockedFiles;
 use App\Services\Greenmail\Campaigns;
 use App\Services\Greenmail\FolderRoles;
 use App\Services\Greenmail\FollowUps;
@@ -247,7 +248,7 @@ class MailController extends Controller
         } catch (TransportExceptionInterface $exception) {
             report($exception);
 
-            return response()->json(['message' => 'The message could not be sent: '.Str::limit($exception->getMessage(), 160)], 422);
+            return response()->json(['message' => $this->refusalMessage($exception)], 422);
         }
 
         // Keep a copy in Sent, mark what was answered, drop the draft it came from.
@@ -419,12 +420,28 @@ class MailController extends Controller
 
         $uploaded = $this->uploadedBytes($request);
         abort_if($uploaded > $maxKb * 1024, 422, self::TOO_BIG);
+        if ($blocked = BlockedFiles::firstBlocked($request->file('attachments', []))) {
+            abort(422, "“{$blocked}” can’t be attached. ".BlockedFiles::MESSAGE);
+        }
         if ($uploaded > 4 * 1048576 || ! empty($data['forward_attachments'])) {
             // Building a 25 MB email (encoded, then saved to Sent) takes a few times its size.
             ini_set('memory_limit', '512M');
         }
 
         return $data;
+    }
+
+    /** What the mail server's refusal means, in words a person can act on. */
+    private function refusalMessage(TransportExceptionInterface $exception): string
+    {
+        $reply = $exception->getMessage();
+
+        return match (true) {
+            str_contains($reply, 'Refused for security') => 'The email wasn’t sent. '.BlockedFiles::MESSAGE,
+            (bool) preg_match('/\b554\b.*5\.7\.1/s', $reply) => 'The email wasn’t sent: our security filter refused it, usually because an attachment contains a virus. Check the files and try again, or contact NAI TALK support.',
+            (bool) preg_match('/\b552\b|too (large|big)|size limit/i', $reply) => 'The email wasn’t sent: it is too large. Attachments can be up to 25 MB in total.',
+            default => 'The message could not be sent: '.Str::limit($reply, 160),
+        };
     }
 
     private const TOO_BIG = 'An email can carry up to 25 MB of attachments in total. Send big files in a separate email or by a shared link.';
@@ -458,6 +475,7 @@ class MailController extends Controller
                 continue;
             }
 
+            abort_if(BlockedFiles::isBlockedName($file['name']), 422, "“{$file['name']}” can’t be forwarded. ".BlockedFiles::MESSAGE);
             $total += strlen($file['content']);
             abort_if($total > $limit, 422, self::TOO_BIG);
             $files[] = $file;

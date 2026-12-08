@@ -290,6 +290,43 @@ class GreenmailTest extends TestCase
         Http::assertSent(fn ($r) => $r->hasHeader('Title', 'Green Mail errors for info@chaccic.example') && str_contains($r->body(), 'Malformed UTF-8'));
     }
 
+    public function test_program_files_cannot_be_sent_even_inside_a_zip(): void
+    {
+        $token = $this->signIn();
+        $send = fn (array $files) => $this->gm($token)->post('/api/v1/greenmail/send', ['to' => 'friend@example.com', 'subject' => 'Files', 'html' => '<p>x</p>', 'attachments' => $files], ['Accept' => 'application/json']);
+
+        $zipPath = tempnam(sys_get_temp_dir(), 'zip');
+        $zip = new \ZipArchive;
+        $zip->open($zipPath, \ZipArchive::OVERWRITE);
+        $zip->addFromString('docs/invoice.exe', 'MZ');
+        $zip->close();
+
+        $send([UploadedFile::fake()->createWithContent('setup.EXE', 'MZ')])->assertStatus(422)->assertJsonPath('message', '“setup.EXE” can’t be attached. '.\App\Services\Greenmail\BlockedFiles::MESSAGE);
+        $send([UploadedFile::fake()->createWithContent('invoice.pdf.exe', 'MZ')])->assertStatus(422);
+        $send([new UploadedFile($zipPath, 'invoice.zip', 'application/zip', null, true)])->assertStatus(422)->assertJsonFragment(['message' => '“invoice.zip (docs/invoice.exe)” can’t be attached. '.\App\Services\Greenmail\BlockedFiles::MESSAGE]);
+        $this->assertCount(0, $this->sent);
+
+        $send([UploadedFile::fake()->createWithContent('report.pdf', '%PDF')])->assertCreated();
+        $this->assertCount(1, $this->sent);
+    }
+
+    public function test_a_refusal_from_the_mail_server_is_explained_in_plain_words(): void
+    {
+        $this->app->instance(MailSender::class, new class extends MailSender
+        {
+            public function __construct() {}
+
+            protected function transmit(RawMessage $message, ?Envelope $envelope, string $username, string $password): void
+            {
+                throw new \Symfony\Component\Mailer\Exception\TransportException('Expected response code "250" but got code "554", with message "554 5.7.1 Spam message rejected".');
+            }
+        });
+        $token = $this->signIn();
+
+        $this->gm($token)->postJson('/api/v1/greenmail/send', ['to' => 'friend@example.com', 'subject' => 'x', 'html' => '<p>x</p>'])
+            ->assertStatus(422)->assertJsonPath('message', 'The email wasn’t sent: our security filter refused it, usually because an attachment contains a virus. Check the files and try again, or contact NAI TALK support.');
+    }
+
     public function test_sending_needs_a_valid_recipient(): void
     {
         $token = $this->signIn();

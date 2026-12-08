@@ -5,6 +5,17 @@ import { useFeedback } from "./feedback";
 
 /** Attachments per email, in total (Gmail's limit too). The server checks it as well. */
 export const MAX_ATTACHMENTS_BYTES = 25 * 1024 * 1024;
+
+/** Program and script files can't be sent by email (the server and the mail server refuse them too; same list as BlockedFiles.php). */
+const BLOCKED_EXTENSIONS = new Set(
+  "ade adp apk appx appxbundle bat cab chm cmd com cpl diagcab diagcfg diagpack dll dmg ex ex_ exe hta img ins iso isp jar jnlp js jse lib lnk mde msc msi msix msixbundle msp mst nsh pif ps1 psm1 scr sct shb sys vb vbe vbs vhd vhdx vxd wsc wsf wsh xll".split(" "),
+);
+
+export function isBlockedFile(name: string): boolean {
+  const clean = name.toLowerCase().replace(/[\s.]+$/, "");
+  const dot = clean.lastIndexOf(".");
+  return dot > 0 && BLOCKED_EXTENSIONS.has(clean.slice(dot + 1));
+}
 import { isOfflineError, queue } from "./offline";
 import { announceChange } from "./sync";
 import { useTemplates } from "./TemplatesView";
@@ -568,7 +579,8 @@ export function Composer({
             const kept: File[] = [...files];
             let total = kept.reduce((sum, f) => sum + f.size, 0) + forwarded.reduce((sum, a) => sum + a.size, 0);
             const tooBig: string[] = [];
-            for (const file of picked) {
+            const blocked = picked.filter((file) => isBlockedFile(file.name));
+            for (const file of picked.filter((f) => !isBlockedFile(f.name))) {
               if (kept.length >= 10 || total + file.size > MAX_ATTACHMENTS_BYTES) tooBig.push(file.name);
               else {
                 kept.push(file);
@@ -576,6 +588,7 @@ export function Composer({
               }
             }
             setFiles(kept);
+            if (blocked.length) toast(`${blocked.map((f) => f.name).join(", ")} can't be attached: program and script files (such as .exe, .bat, .js or .msi) can't be sent by email, for security. Share them as a download link instead.`, "error");
             if (tooBig.length) toast(`${tooBig.join(", ")} not attached: an email can carry up to 25 MB of attachments (10 files). Send big files in a separate email or by a shared link.`, "error");
           }}
         />
