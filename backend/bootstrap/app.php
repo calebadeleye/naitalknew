@@ -23,5 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // A mailbox that keeps failing in Green Mail pushes an alert to the team's phones.
+        $exceptions->report(function (Throwable $e): void {
+            rescue(fn () => app(\App\Services\Greenmail\ErrorAlert::class)->record($e, app()->bound('request') ? request() : null), report: false);
+        });
     })->create();

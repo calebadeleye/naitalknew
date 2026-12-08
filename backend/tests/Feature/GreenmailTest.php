@@ -262,6 +262,34 @@ class GreenmailTest extends TestCase
         $this->assertCount(1, $this->sent);
     }
 
+    public function test_an_email_with_broken_characters_does_not_stop_the_inbox_loading(): void
+    {
+        // Spam that declares gb2312 but isn't: the decoded text is not valid UTF-8.
+        $this->mail->deliver('caleb@calebadeleye.com', ['subject' => "Offer \xB0\xA1\xFF now", 'from' => ['name' => "Sales \xC3\x28", 'email' => 'spam@example.test'], 'text' => "Body \xFE\xFF"]);
+        $this->mail->deliver('caleb@calebadeleye.com', ['subject' => 'Normal email']);
+        $token = $this->signIn();
+
+        $list = $this->gm($token)->getJson('/api/v1/greenmail/messages?folder=INBOX')->assertOk()->json('messages');
+        $this->assertSame(['Normal email', "Offer \u{FFFD}\u{FFFD}\u{FFFD} now"], array_column($list, 'subject'));
+    }
+
+    public function test_a_mailbox_that_keeps_failing_alerts_the_team_once(): void
+    {
+        config(['services.ntfy.url' => 'https://ntfy.example.test/topic']);
+        Http::fake();
+        $alert = app(\App\Services\Greenmail\ErrorAlert::class);
+        $request = \Illuminate\Http\Request::create('/api/v1/greenmail/messages');
+        $request->attributes->set('greenmail_session', (object) ['email' => 'info@chaccic.example']);
+
+        foreach (range(1, 5) as $i) {
+            $alert->record(new \RuntimeException('Malformed UTF-8 characters'), $request);
+        }
+        $alert->record(new \RuntimeException('elsewhere'), \Illuminate\Http\Request::create('/api/v1/admin/clients'));
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($r) => $r->hasHeader('Title', 'Green Mail errors for info@chaccic.example') && str_contains($r->body(), 'Malformed UTF-8'));
+    }
+
     public function test_sending_needs_a_valid_recipient(): void
     {
         $token = $this->signIn();

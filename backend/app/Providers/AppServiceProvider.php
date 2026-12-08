@@ -38,6 +38,9 @@ class AppServiceProvider extends ServiceProvider
         // it and the controller that uses it.
         $this->app->singleton(\App\Services\Sso\SigningKey::class, fn () => new \App\Services\Sso\SigningKey((string) config('sso.key_path')));
 
+        // response()->json() replaces invalid UTF-8 instead of throwing (see the class).
+        $this->app->singleton(\Illuminate\Contracts\Routing\ResponseFactory::class, fn ($app) => new \App\Http\Responses\SafeJsonResponseFactory($app['view'], $app['redirect']));
+
         $this->app->scoped(MailGateway::class, fn ($app) => $app->environment('testing') ? new FakeMailGateway : new WebklexMailGateway);
 
         $this->app->bind(IspConfigClient::class, function ($app) {

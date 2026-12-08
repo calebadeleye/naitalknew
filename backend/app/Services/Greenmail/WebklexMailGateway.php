@@ -97,7 +97,7 @@ class WebklexMailGateway implements MailGateway
 
     public function folders(): array
     {
-        return $this->client()->getFolders(false)
+        return $this->utf8($this->client()->getFolders(false)
             ->filter(fn (Folder $folder) => ! $folder->no_select)
             ->map(function (Folder $folder) {
                 $status = rescue(fn () => $folder->status(), [], report: false);
@@ -111,7 +111,7 @@ class WebklexMailGateway implements MailGateway
                 ];
             })
             ->values()
-            ->all();
+            ->all());
     }
 
     public function messages(string $folder, int $page, int $perPage, string $filter = 'all', ?string $search = null): array
@@ -145,7 +145,7 @@ class WebklexMailGateway implements MailGateway
         return [
             // webklex picks the newest page, but returns it in the server's
             // ascending FETCH order — newest first within the page too.
-            'messages' => collect($this->cachedSummaries($folder, $messages))->sortByDesc('uid')->values()->all(),
+            'messages' => $this->utf8(collect($this->cachedSummaries($folder, $messages))->sortByDesc('uid')->values()->all()),
             'total' => $total,
         ];
     }
@@ -176,7 +176,7 @@ class WebklexMailGateway implements MailGateway
 
         $header = $message->getHeader();
 
-        return $this->summary($message) + [
+        return $this->utf8($this->summary($message) + [
             'seen' => $markSeen ? true : $this->hasFlag($message, 'seen'),
             'cc' => $this->addresses($message->getCc()),
             'reply_to' => $this->addresses($message->getReplyTo()),
@@ -185,7 +185,7 @@ class WebklexMailGateway implements MailGateway
             'html' => $message->hasHTMLBody() ? $message->getHTMLBody() : null,
             'text' => $message->hasTextBody() ? $message->getTextBody() : null,
             'attachments' => $attachments,
-        ];
+        ]);
     }
 
     public function attachment(string $folder, int $uid, int $index): ?array
@@ -197,8 +197,9 @@ class WebklexMailGateway implements MailGateway
         }
 
         return [
-            'name' => (string) ($attachment->name ?: 'attachment-'.($index + 1)),
+            'name' => $this->utf8((string) ($attachment->name ?: 'attachment-'.($index + 1))),
             'mime' => (string) ($attachment->content_type ?: 'application/octet-stream'),
+            // The file's bytes: never "cleaned".
             'content' => (string) $attachment->content,
         ];
     }
@@ -332,7 +333,7 @@ class WebklexMailGateway implements MailGateway
         // "UID n:*" still matches the last message when n is past the end.
         $messages = collect($messages)->filter(fn (Message $message) => ! $newMail || (int) $message->getUid() > $aboveUid)->values();
 
-        return collect($this->oneAtATime($folder, $messages, function (Message $message) {
+        return $this->utf8(collect($this->oneAtATime($folder, $messages, function (Message $message) {
                 $attachments = [];
                 foreach ($message->getAttachments()->values() as $index => $attachment) {
                     // Images shown inside the email (cid:) aren't files the reader thinks of as attachments.
@@ -361,7 +362,7 @@ class WebklexMailGateway implements MailGateway
             ->filter(fn (array $m) => ($aboveUid === null || $m['uid'] > $aboveUid) && ($belowUid === null || $m['uid'] < $belowUid))
             ->sortBy('uid', descending: ! $newMail)
             ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -390,7 +391,14 @@ class WebklexMailGateway implements MailGateway
                 $this->roomForBigEmail();
             }
             $full = rescue(fn () => $box->query()->leaveUnread()->getMessageByUid($uid), null, report: false);
-            $results[] = $map($full ?? $message, false);
+            try {
+                $results[] = $map($full ?? $message, false);
+            } catch (Throwable $e) {
+                // One email the mail library can't read (a broken attachment, a
+                // made-up character set) must not take the whole list down with it.
+                report($e);
+                $results[] = rescue(fn () => $map($message, true), null, report: false) ?? $this->unreadable($uid);
+            }
             unset($full);
 
             if (memory_get_usage() > 48 * 1024 * 1024) {
@@ -490,6 +498,40 @@ class WebklexMailGateway implements MailGateway
         $content = $attachment->content;
 
         return is_string($content) ? strlen($content) : (int) $attachment->size;
+    }
+
+    /** A list line for an email that couldn't be read at all. */
+    private function unreadable(int $uid): array
+    {
+        return [
+            'uid' => $uid, 'subject' => '(this email could not be read)', 'from' => ['name' => null, 'email' => null], 'to' => [],
+            'date' => null, 'seen' => true, 'flagged' => false, 'answered' => false, 'has_attachments' => false, 'snippet' => '', 'labels' => [],
+        ];
+    }
+
+    /**
+     * Text from emails as valid UTF-8. Senders sometimes declare one character
+     * set and send another (spam claiming gb2312, old Windows-1252 mail); the
+     * decoded text then has bytes JSON can't encode, and one such email made
+     * the whole inbox fail with "Server error". Bad bytes become "?".
+     *
+     * @template T
+     *
+     * @param  T  $value
+     * @return T
+     */
+    private function utf8(mixed $value): mixed
+    {
+        if (is_string($value)) {
+            return mb_check_encoding($value, 'UTF-8') ? $value : mb_scrub($value, 'UTF-8');
+        }
+        if (is_array($value)) {
+            foreach ($value as $key => $item) {
+                $value[$key] = $this->utf8($item);
+            }
+        }
+
+        return $value;
     }
 
     /** An IMAP quoted string. */
