@@ -117,7 +117,8 @@ class SpaceshipDomainAvailabilityService
         $results = $others ? $this->client->checkAvailabilityBulk($others) : [];
         foreach ($nigerian as $candidate) {
             try {
-                $results[] = $this->nira->checkAvailability($candidate);
+                // DNS only: a slow registry must never stall the search.
+                $results[] = $this->nira->checkAvailability($candidate, quick: true);
             } catch (\Throwable) {
                 // One registry hiccup only loses that one suggestion.
             }

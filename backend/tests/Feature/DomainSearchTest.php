@@ -156,36 +156,88 @@ class DomainSearchTest extends TestCase
         $this->assertFalse($response->json('tld_supported'));
     }
 
-    /** Spaceship can't sell .ng names, so the .ng registry (NiRA) is asked instead. */
-    public function test_nigerian_domains_are_checked_with_the_ng_registry(): void
+    /**
+     * .ng availability looks at DNS first; this stands in for it. A name in
+     * $nameservers has those nameservers, any other has none, and
+     * $dnsWorks=false means DNS itself isn't answering.
+     */
+    private function fakeNgDns(array $nameservers, bool $dnsWorks = true): void
     {
-        $this->activateDomainPricing('.com.ng', ['registration_price_kobo' => 500_000, 'renewal_price_kobo' => 500_000, 'markup_value_kobo' => 0]);
         config(['services.nira.live_in_tests' => true]);
 
+        $this->app->instance(\App\Services\Domains\NiraRdapClient::class, new class($nameservers, $dnsWorks) extends \App\Services\Domains\NiraRdapClient
+        {
+            public function __construct(private array $map, private bool $dnsWorks)
+            {
+            }
+
+            protected function nameservers(string $domain): ?array
+            {
+                return $this->dnsWorks ? ($this->map[$domain] ?? []) : null;
+            }
+        });
+    }
+
+    private function activateComNg(): void
+    {
+        $this->activateDomainPricing('.com.ng', ['registration_price_kobo' => 700_000, 'renewal_price_kobo' => 700_000, 'markup_value_kobo' => 0]);
+    }
+
+    /** Spaceship can't sell .ng names; DNS and the .ng registry (NiRA) answer instead. */
+    public function test_a_ng_name_with_nameservers_is_taken_without_asking_the_registry(): void
+    {
+        $this->activateComNg();
+        $this->fakeNgDns(['jumia.com.ng' => ['ns1.example.com']]);
+        Http::fake();
+
+        $this->getJson('/api/v1/public/domains/search?domain=jumia.com.ng')
+            ->assertOk()
+            ->assertJsonPath('available', false)
+            ->assertJsonPath('tld_supported', true);
+
+        Http::assertNothingSent();
+    }
+
+    public function test_a_ng_name_without_nameservers_is_confirmed_with_the_registry(): void
+    {
+        $this->activateComNg();
+        $this->fakeNgDns([]);
         Http::fake([
             'rdap.nic.net.ng/domain/freename.com.ng' => Http::response(['errorCode' => 404], 404),
-            'rdap.nic.net.ng/domain/takenname.com.ng' => Http::response(['objectClassName' => 'domain'], 200),
-            'rdap.nic.net.ng/*' => Http::response(['objectClassName' => 'domain'], 200),
+            'rdap.nic.net.ng/domain/parkedname.com.ng' => Http::response(['objectClassName' => 'domain'], 200),
         ]);
 
         $this->getJson('/api/v1/public/domains/search?domain=freename.com.ng')
             ->assertOk()
             ->assertJsonPath('available', true)
             ->assertJsonPath('tld_supported', true)
-            ->assertJsonPath('registration_price_kobo', 500_000);
+            ->assertJsonPath('registration_price_kobo', 700_000);
 
-        $this->getJson('/api/v1/public/domains/search?domain=takenname.com.ng')
+        // Registered but not pointed anywhere: only the registry knows.
+        $this->getJson('/api/v1/public/domains/search?domain=parkedname.com.ng')
             ->assertOk()
-            ->assertJsonPath('available', false)
-            ->assertJsonPath('tld_supported', true);
+            ->assertJsonPath('available', false);
 
         Http::assertNotSent(fn ($request) => str_contains($request->url(), 'spaceship'));
     }
 
-    public function test_an_ng_registry_outage_says_search_is_unavailable_instead_of_guessing(): void
+    /** NiRA's lookup service often fails (502s, timeouts); DNS still decides. */
+    public function test_a_registry_outage_falls_back_to_dns(): void
     {
-        config(['services.nira.live_in_tests' => true]);
-        Http::fake(['rdap.nic.net.ng/*' => Http::response('', 503)]);
+        $this->activateComNg();
+        $this->fakeNgDns([]);
+        Http::fake(['rdap.nic.net.ng/*' => Http::response('Bad Gateway', 502)]);
+
+        $this->getJson('/api/v1/public/domains/search?domain=freename.com.ng')
+            ->assertOk()
+            ->assertJsonPath('available', true);
+    }
+
+    public function test_when_dns_is_down_search_says_unavailable_instead_of_guessing(): void
+    {
+        $this->activateComNg();
+        $this->fakeNgDns([], dnsWorks: false);
+        Http::fake();
 
         $this->getJson('/api/v1/public/domains/search?domain=freename.com.ng')->assertStatus(503);
     }
@@ -193,18 +245,17 @@ class DomainSearchTest extends TestCase
     public function test_a_taken_com_suggests_available_nigerian_names(): void
     {
         $this->activateDomainPricing('.com');
-        $this->activateDomainPricing('.com.ng', ['registration_price_kobo' => 500_000, 'renewal_price_kobo' => 500_000, 'markup_value_kobo' => 0]);
+        $this->activateComNg();
         config(['services.spaceship.sandbox_mode' => false]);
         config(['services.spaceship.api_key' => 'TEST-KEY']);
         config(['services.spaceship.api_secret' => 'TEST-SECRET']);
         config(['services.spaceship.base_url' => 'https://spaceship.test/api/v1']);
-        config(['services.nira.live_in_tests' => true]);
+        // brandq.ng and brandq.org.ng are registered; brandq.com.ng is free.
+        $this->fakeNgDns(['brandq.ng' => ['ns1.example.com'], 'brandq.org.ng' => ['ns1.example.com']]);
 
         Http::fake([
             'spaceship.test/api/v1/domains/brandq.com/available' => Http::response(['domain' => 'brandq.com', 'result' => 'unavailable'], 200),
             'spaceship.test/api/v1/domains/available' => Http::response(['domains' => []], 200),
-            'rdap.nic.net.ng/domain/brandq.com.ng' => Http::response([], 404),
-            'rdap.nic.net.ng/*' => Http::response([], 200),
         ]);
 
         $suggestions = collect($this->getJson('/api/v1/public/domains/search?domain=brandq.com')->assertOk()->json('suggestions'));
@@ -212,6 +263,8 @@ class DomainSearchTest extends TestCase
         $this->assertSame(['brandq.com.ng'], $suggestions->pluck('domain')->all());
         // Its Buy button goes straight to checkout, which needs a fresh check.
         $this->assertTrue(app(\App\Services\Domains\SpaceshipDomainAvailabilityService::class)->wasRecentlyVerifiedAvailable('brandq.com.ng'));
+        // Suggestions never wait on the slow registry, and .ng never goes to Spaceship.
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'rdap.nic.net.ng'));
         Http::assertNotSent(fn ($request) => str_contains($request->url(), 'spaceship') && str_contains((string) $request->body(), '.ng"'));
     }
 
