@@ -128,6 +128,16 @@ class GeminiClient
             ->timeout(60)
             ->post("/models/{$model}:generateContent", $payload);
 
+        // Google Search grounding has no free-tier quota, so on a free API key every
+        // request that offers it comes back 429 even though the same request
+        // without it would succeed. Answer without web search rather than not at
+        // all; once billing is on, the first attempt succeeds and search is back.
+        $withoutSearch = array_values(array_filter($tools, fn (array $tool) => ! array_key_exists('googleSearch', $tool)));
+
+        if ($response->status() === 429 && count($withoutSearch) < count($tools)) {
+            return $this->call($apiKey, $systemPrompt, $contents, $withoutSearch);
+        }
+
         if ($response->failed()) {
             throw new RuntimeException($response->json('error.message') ?? 'Gemini request failed.');
         }

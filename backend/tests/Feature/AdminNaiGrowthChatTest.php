@@ -104,6 +104,25 @@ class AdminNaiGrowthChatTest extends TestCase
         ])->assertStatus(502)->assertJsonFragment(['message' => "NaiGrowth couldn't reach Gemini — quota exceeded"]);
     }
 
+    public function test_when_web_search_is_over_quota_naigrowth_answers_without_it(): void
+    {
+        $this->actingAsAdmin();
+
+        Http::fake(function (\Illuminate\Http\Client\Request $request) {
+            $offersSearch = collect($request->data()['tools'] ?? [])->contains(fn ($tool) => array_key_exists('googleSearch', $tool));
+
+            return $offersSearch
+                ? Http::response(['error' => ['message' => 'You exceeded your current quota']], 429)
+                : Http::response($this->textResponse('Revenue is ₦400,000 so far.'), 200);
+        });
+
+        $this->postJson('/api/v1/admin/naigrowth/chat', ['message' => 'How are we doing?'])
+            ->assertOk()
+            ->assertJsonPath('reply', 'Revenue is ₦400,000 so far.');
+
+        Http::assertSentCount(2);
+    }
+
     public function test_a_network_level_gemini_failure_also_surfaces_a_clear_error(): void
     {
         // Regression: Http::post() throws Illuminate\Http\Client\ConnectionException
