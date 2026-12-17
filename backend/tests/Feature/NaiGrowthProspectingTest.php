@@ -148,6 +148,16 @@ class NaiGrowthProspectingTest extends TestCase
         $this->assertSame(['the site is only a "coming soon" page'], $this->checker()->check('soon.example.ng')['website_issues']);
     }
 
+    public function test_a_firewall_turning_the_check_away_is_not_called_a_broken_site(): void
+    {
+        Http::fake(['https://guarded.example.ng' => Http::response('Just a moment...', 403)]);
+
+        $result = $this->checker()->check('guarded.example.ng');
+
+        $this->assertSame([], $result['website_issues']);
+        $this->assertStringContainsString('Not a website problem', $result['summary']);
+    }
+
     public function test_a_site_whose_home_page_errors_is_reported_with_the_status(): void
     {
         Http::fake(['https://broken.example.ng' => Http::response('Service Unavailable', 503)]);

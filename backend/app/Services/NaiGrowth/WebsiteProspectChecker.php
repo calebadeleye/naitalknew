@@ -93,6 +93,17 @@ class WebsiteProspectChecker
             }
         }
 
+        // 401/403/429 is a firewall turning away automated visits, not a broken
+        // site: never tell a business its site is down because of that.
+        if (($home['error'] ?? null) === 'http' && in_array($home['status'], [401, 403, 429], true)) {
+            return [
+                'summary' => "{$url} turned away the automated check (HTTP {$home['status']}, usually a firewall). Not a website problem; look at it in a browser instead.",
+                'url' => $url,
+                'reachable' => false,
+                'website_issues' => [],
+            ];
+        }
+
         if (isset($home['error'])) {
             $issues[] = match ($home['error']) {
                 'dns' => "the domain doesn't point anywhere (no DNS record)",
@@ -293,8 +304,10 @@ class WebsiteProspectChecker
      */
     protected function fetch(string $url, bool $verifySsl = true, bool $followRedirects = true): array
     {
-        if (! $this->isPublicHost((string) parse_url($url, PHP_URL_HOST))) {
-            return ['error' => 'blocked'];
+        $host = (string) parse_url($url, PHP_URL_HOST);
+
+        if (! $this->isPublicHost($host)) {
+            return ['error' => $this->resolves($host) ? 'blocked' : 'dns'];
         }
 
         $started = microtime(true);
@@ -339,6 +352,11 @@ class WebsiteProspectChecker
             'status' => $response->status(),
             'seconds' => microtime(true) - $started,
         ];
+    }
+
+    protected function resolves(string $host): bool
+    {
+        return filter_var($host, FILTER_VALIDATE_IP) !== false || (gethostbynamel($host) ?: []) !== [];
     }
 
     protected function isPublicHost(string $host): bool
