@@ -120,6 +120,10 @@ return [
     'naigrowth' => [
         // ₦10,000,000 in kobo — NaiGrowth's monthly revenue target.
         'monthly_target_kobo' => (int) env('NAIGROWTH_MONTHLY_TARGET_KOBO', 100_000_00 * 100),
+        // Who approved NaiGrowth emails come from until an admin changes it in NaiGrowth → Sending mailbox.
+        'sender_email' => env('NAIGROWTH_SENDER_EMAIL', 'caleb@naitalk.com'),
+        'sender_name' => env('NAIGROWTH_SENDER_NAME', 'Caleb Adeleye'),
+        'sender_phone' => env('NAIGROWTH_SENDER_PHONE', '07087057654'),
     ],
 
 ];

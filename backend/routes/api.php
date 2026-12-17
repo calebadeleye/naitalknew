@@ -407,6 +407,8 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/naigrowth/chat', [NaiGrowthController::class, 'chat']);
             Route::delete('/naigrowth/messages', [NaiGrowthController::class, 'clear']);
             Route::get('/naigrowth/email-drafts', [NaiGrowthEmailDraftController::class, 'index']);
+            Route::get('/naigrowth/sender', [NaiGrowthEmailDraftController::class, 'sender']);
+            Route::put('/naigrowth/sender', [NaiGrowthEmailDraftController::class, 'updateSender']);
             Route::put('/naigrowth/email-drafts/{naiGrowthEmailDraft}', [NaiGrowthEmailDraftController::class, 'update']);
             Route::post('/naigrowth/email-drafts/{naiGrowthEmailDraft}/approve', [NaiGrowthEmailDraftController::class, 'approve']);
             Route::post('/naigrowth/email-drafts/{naiGrowthEmailDraft}/discard', [NaiGrowthEmailDraftController::class, 'discard']);

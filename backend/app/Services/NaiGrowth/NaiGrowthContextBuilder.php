@@ -5,6 +5,7 @@ namespace App\Services\NaiGrowth;
 use App\Models\Client;
 use App\Models\HostingService;
 use App\Models\Invoice;
+use App\Models\NaiGrowthEmailDraft;
 use App\Models\NaiGrowthSocialAccount;
 use App\Models\Payment;
 use App\Models\SupportTicket;
@@ -107,6 +108,32 @@ class NaiGrowthContextBuilder
                     'client' => $client->user?->name ?? $client->company_name,
                     'company' => $client->company_name,
                     'note' => 'Has active hosting but no other recorded order — potential SEO/maintenance/AI upsell.',
+                ]),
+            // Sites Naitalk already hosts — candidates for a NaiPay pitch once
+            // check_website shows they sell online.
+            'client_websites' => HostingService::query()
+                ->with('client.user')
+                ->where('status', 'active')
+                ->whereNotNull('primary_domain')
+                ->orderBy('id')
+                ->limit(60)
+                ->get()
+                ->map(fn (HostingService $service) => [
+                    'client_id' => $service->client_id,
+                    'client' => $service->client?->company_name ?: $service->client?->user?->name,
+                    'website' => $service->primary_domain,
+                ]),
+            // Every address already pitched or waiting in the Approval Queue —
+            // never draft to these again.
+            'already_emailed' => NaiGrowthEmailDraft::query()
+                ->whereIn('status', ['pending_review', 'sent'])
+                ->latest('id')
+                ->limit(200)
+                ->get(['recipient_email', 'recipient_name', 'status', 'sent_at'])
+                ->map(fn (NaiGrowthEmailDraft $draft) => [
+                    'email' => $draft->recipient_email,
+                    'name' => $draft->recipient_name,
+                    'status' => $draft->status === 'sent' ? 'sent '.$draft->sent_at?->toDateString() : 'waiting for approval',
                 ]),
             'open_support_tickets' => SupportTicket::query()->whereNotIn('status', ['closed', 'resolved'])->count(),
             // No metrics ingestion exists yet for any platform -- this only

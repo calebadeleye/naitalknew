@@ -97,7 +97,7 @@ class NaiGrowthToolExecutor
         string $subject,
         string $body,
     ): array {
-        $recipientEmail = trim($recipientEmail);
+        $recipientEmail = strtolower(trim($recipientEmail));
 
         if (! filter_var($recipientEmail, FILTER_VALIDATE_EMAIL)) {
             throw new InvalidArgumentException("\"{$recipientEmail}\" is not a valid email address.");
@@ -105,6 +105,20 @@ class NaiGrowthToolExecutor
 
         if (trim($subject) === '' || trim($body) === '') {
             throw new InvalidArgumentException('Both subject and body are required to draft an email.');
+        }
+
+        $earlier = NaiGrowthEmailDraft::query()
+            ->where('recipient_email', $recipientEmail)
+            ->whereIn('status', ['pending_review', 'sent'])
+            ->latest('id')
+            ->first();
+
+        // One pitch per business: a second cold email to the same address
+        // annoys them and hurts the sending mailbox's reputation.
+        if ($earlier) {
+            throw new InvalidArgumentException($earlier->status === 'sent'
+                ? "{$recipientEmail} was already emailed on {$earlier->sent_at?->toDateString()} (\"{$earlier->subject}\"). Don't draft another; any follow-up happens in the owner's mailbox thread."
+                : "There is already a draft to {$recipientEmail} waiting in the Approval Queue (\"{$earlier->subject}\").");
         }
 
         $draft = NaiGrowthEmailDraft::query()->create([

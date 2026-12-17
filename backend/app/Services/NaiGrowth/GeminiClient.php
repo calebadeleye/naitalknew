@@ -10,9 +10,10 @@ use Throwable;
 class GeminiClient
 {
     // Each round is one model call; a function-calling turn takes at least two
-    // (the call, then the reply to its result), so 3 gives one retry of margin
-    // while still guaranteeing the loop below terminates.
-    private const MAX_TOOL_ROUNDS = 3;
+    // (the call, then the reply to its result). Prospecting takes more — check
+    // the shops, then draft the emails, then reply — so allow 6, which still
+    // guarantees the loop below terminates.
+    private const MAX_TOOL_ROUNDS = 6;
 
     /**
      * @param  array<int, array{role: string, content: string}>  $history

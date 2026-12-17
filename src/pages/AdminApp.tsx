@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -2836,6 +2836,14 @@ type NaiGrowthEmailDraftRow = {
   created_at: string;
 };
 
+type NaiGrowthSender = {
+  email: string;
+  name: string;
+  phone: string;
+  connected: boolean;
+  signature: string;
+};
+
 type NaiGrowthSocialAccountRow = {
   id: number;
   platform: "facebook" | "instagram" | "tiktok" | "linkedin";
@@ -2858,6 +2866,7 @@ const NAIGROWTH_QUICK_PROMPTS = [
   "What should I focus on today?",
   "Which clients can I upsell?",
   "Analyse our revenue.",
+  "Check our clients' websites for online shops and draft NaiPay pitches.",
 ];
 
 export function AdminNaiGrowthPanel({ adminToken }: { adminToken: string }) {
@@ -3077,8 +3086,20 @@ function NaiGrowthApprovalQueue({
   const [busyId, setBusyId] = useState<number | null>(null);
   const [notice, setNotice] = useState<{ id: number; text: string; isError: boolean } | null>(null);
 
+  const [sender, setSender] = useState<NaiGrowthSender | null>(null);
+
   const pending = drafts.filter((row) => row.status === "pending_review");
   const history = drafts.filter((row) => row.status !== "pending_review");
+
+  const loadSender = useCallback(() => {
+    laravelApi<{ data: NaiGrowthSender }>("/api/v1/admin/naigrowth/sender", adminToken)
+      .then((response) => setSender(response.data))
+      .catch(() => setSender(null));
+  }, [adminToken]);
+
+  useEffect(() => {
+    loadSender();
+  }, [loadSender]);
 
   const fieldsFor = (row: NaiGrowthEmailDraftRow) => edits[row.id] ?? { subject: row.subject, body: row.body };
 
@@ -3107,6 +3128,7 @@ function NaiGrowthApprovalQueue({
       onChange();
     } catch (err) {
       setNotice({ id: row.id, text: err instanceof Error ? err.message : "Could not send this email.", isError: true });
+      loadSender();
     } finally {
       setBusyId(null);
     }
@@ -3127,6 +3149,8 @@ function NaiGrowthApprovalQueue({
 
   return (
     <div className="mt-4">
+      <NaiGrowthSenderSettings adminToken={adminToken} sender={sender} onSaved={setSender} />
+
       {pending.length === 0 ? (
         <div className="rounded-lg border border-white/10 bg-black/20 p-6 text-sm font-bold text-white/60">
           No drafts waiting for review. Ask NaiGrowth to draft an email and it will show up here.
@@ -3139,6 +3163,11 @@ function NaiGrowthApprovalQueue({
 
             return (
               <article key={row.id} className="rounded-lg border border-white/10 bg-black/20 p-4">
+                {sender && (
+                  <div className="text-xs font-bold text-white/40">
+                    From: {sender.name} &lt;{sender.email}&gt;
+                  </div>
+                )}
                 <div className="text-xs font-bold text-white/55">
                   To: {row.recipient_name ? `${row.recipient_name} <${row.recipient_email}>` : row.recipient_email}
                 </div>
@@ -3149,10 +3178,17 @@ function NaiGrowthApprovalQueue({
                 />
                 <textarea
                   className="admin-field mt-2 w-full !bg-black/30"
-                  rows={5}
+                  rows={9}
                   value={fields.body}
                   onChange={(event) => setEdits((current) => ({ ...current, [row.id]: { ...fields, body: event.target.value } }))}
                 />
+                {sender && (
+                  <div className="mt-1 whitespace-pre-line rounded-md border border-dashed border-white/10 px-3 py-2 text-xs text-white/45">
+                    <span className="font-bold text-white/35">Added when sent:</span>
+                    {"\n"}
+                    {sender.signature}
+                  </div>
+                )}
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                   <button type="button" className="btn-primary justify-center" disabled={isBusy} onClick={() => void approve(row)}>
                     {isBusy ? "Working..." : "Approve & Send"}
@@ -3184,6 +3220,110 @@ function NaiGrowthApprovalQueue({
             ))}
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+function NaiGrowthSenderSettings({
+  adminToken,
+  sender,
+  onSaved,
+}: {
+  adminToken: string;
+  sender: NaiGrowthSender | null;
+  onSaved: (sender: NaiGrowthSender) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ email: "", name: "", phone: "", password: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!sender) return null;
+
+  const open = () => {
+    setForm({ email: sender.email, name: sender.name, phone: sender.phone, password: "" });
+    setError(null);
+    setEditing(true);
+  };
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await laravelApi<{ data: NaiGrowthSender }>("/api/v1/admin/naigrowth/sender", adminToken, {
+        method: "PUT",
+        body: JSON.stringify({ ...form, password: form.password || null }),
+      });
+      onSaved(response.data);
+      setEditing(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the sending mailbox.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mb-4 rounded-lg border border-white/10 bg-black/20 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="text-xs font-bold uppercase tracking-wide text-white/40">Sending mailbox</div>
+          <div className="mt-1 text-sm font-bold">
+            {sender.name} &lt;{sender.email}&gt; · {sender.phone}
+          </div>
+          <div className={`mt-1 text-xs font-bold ${sender.connected ? "text-primary" : "text-amber-300"}`}>
+            {sender.connected
+              ? "Connected — approved emails go out from this mailbox and a copy is saved in its GreenMail Sent folder."
+              : "Not connected — enter this mailbox's password to send."}
+          </div>
+        </div>
+        {!editing && (
+          <button type="button" className={sender.connected ? "btn-outline" : "btn-primary"} onClick={open}>
+            {sender.connected ? "Change" : "Connect mailbox"}
+          </button>
+        )}
+      </div>
+
+      {editing && (
+        <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={(event) => void save(event)}>
+          <label className="text-xs font-bold text-white/55">
+            Name
+            <input className="admin-field mt-1 w-full !bg-black/30" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required />
+          </label>
+          <label className="text-xs font-bold text-white/55">
+            Phone
+            <input className="admin-field mt-1 w-full !bg-black/30" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
+          </label>
+          <label className="text-xs font-bold text-white/55">
+            Email address
+            <input className="admin-field mt-1 w-full !bg-black/30" type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} required />
+          </label>
+          <label className="text-xs font-bold text-white/55">
+            Mailbox password {sender.connected && form.email === sender.email ? "(leave empty to keep)" : ""}
+            <input
+              className="admin-field mt-1 w-full !bg-black/30"
+              type="password"
+              autoComplete="current-password"
+              value={form.password}
+              onChange={(event) => setForm({ ...form, password: event.target.value })}
+              required={!sender.connected || form.email !== sender.email}
+            />
+          </label>
+          <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+            <button type="submit" className="btn-primary" disabled={busy}>
+              {busy ? "Checking..." : "Save"}
+            </button>
+            <button type="button" className="btn-outline" disabled={busy} onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+            {error && <span className="text-xs font-bold text-red-400">{error}</span>}
+          </div>
+          <p className="text-xs text-white/40 sm:col-span-2">
+            The password you sign in to GreenMail with. It's checked with the mail server and stored encrypted.
+          </p>
+        </form>
       )}
     </div>
   );

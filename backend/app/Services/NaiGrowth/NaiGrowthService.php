@@ -15,6 +15,7 @@ class NaiGrowthService
         private readonly NaiGrowthContextBuilder $contextBuilder,
         private readonly GeminiClient $gemini,
         private readonly NaiGrowthToolExecutor $tools,
+        private readonly WebsiteProspectChecker $websites,
     ) {
     }
 
@@ -114,6 +115,7 @@ class NaiGrowthService
                 (int) ($args['client_id'] ?? 0),
                 (string) ($args['note'] ?? ''),
             ),
+            'check_website' => $this->websites->check((string) ($args['url'] ?? '')),
             'draft_email' => $this->tools->draftEmail(
                 $user->id,
                 (string) ($args['recipient_email'] ?? ''),
@@ -158,6 +160,17 @@ class NaiGrowthService
                         ],
                     ],
                     [
+                        'name' => 'check_website',
+                        'description' => 'Open a business website and report what is really there: whether it sells online, its shop platform, the payment providers it already uses, and the contact emails/phones/WhatsApp it publishes. Use it on every shop before pitching NaiPay, and take recipient emails only from its contact_emails.',
+                        'parameters' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'url' => ['type' => 'string', 'description' => 'The website address, e.g. "shopname.com.ng" or "https://shopname.com".'],
+                            ],
+                            'required' => ['url'],
+                        ],
+                    ],
+                    [
                         'name' => 'draft_email',
                         'description' => 'Draft an email and place it in the Approval Queue for the owner to review. This NEVER sends anything -- it only creates a pending draft an admin must explicitly approve.',
                         'parameters' => [
@@ -166,7 +179,7 @@ class NaiGrowthService
                                 'recipient_email' => ['type' => 'string', 'description' => 'The recipient\'s real email address, e.g. from a lead or client record.'],
                                 'recipient_name' => ['type' => 'string', 'description' => 'The recipient\'s name, for display in the Approval Queue.'],
                                 'subject' => ['type' => 'string'],
-                                'body' => ['type' => 'string', 'description' => 'The full email body as plain text.'],
+                                'body' => ['type' => 'string', 'description' => 'The email body as plain text, starting with the greeting. No sign-off and no signature: the sender\'s name, NAI TALK, phone number and email are added automatically when it is sent.'],
                             ],
                             'required' => ['recipient_email', 'subject', 'body'],
                         ],
