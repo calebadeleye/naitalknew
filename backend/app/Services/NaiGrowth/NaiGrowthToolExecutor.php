@@ -99,6 +99,12 @@ class NaiGrowthToolExecutor
         'https://www.naitalk.com/website-design',
         'https://www.naitalk.com/web-hosting',
         'https://www.naitalk.com/seo-services',
+        'https://www.naitalk.com/business-email-hosting',
+        'https://www.naitalk.com/naitalk-call',
+        'https://www.naitalk.com/portfolio',
+        'https://www.naitalk.com/get-a-website',
+        'https://www.naitalk.com/contact',
+        'https://www.naitalk.com/domains',
     ];
 
     /**

@@ -178,7 +178,7 @@ class NaiGrowthService
                     ],
                     [
                         'name' => 'check_website',
-                        'description' => 'Open a business website and report what is really there: whether it sells online, its products (page_highlights), website_issues (SSL certificate expired/expiring, no HTTPS, errors, suspended, slow, no mobile layout, outdated), and the contact emails/phones/WhatsApp it publishes. Use it on every business before pitching NaiPay (§24) or website services (§25), and take recipient emails only from its contact_emails.',
+                        'description' => 'Open a business website and report what is really there: whether it sells online, its products (page_highlights), website_issues (SSL certificate expired/expiring, no HTTPS, errors, suspended, slow, no mobile layout, outdated), and the contact emails/phones/WhatsApp it publishes. Use it on every business before pitching anything — NaiPay (§24), website fixes (§25) or any other NAI TALK offer (§26), and take recipient emails only from its contact_emails.',
                         'parameters' => [
                             'type' => 'object',
                             'properties' => [
