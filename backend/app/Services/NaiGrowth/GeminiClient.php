@@ -4,6 +4,7 @@ namespace App\Services\NaiGrowth;
 
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Throwable;
@@ -22,6 +23,8 @@ class GeminiClient
      * the model must answer with what it has.
      */
     private const TIME_BUDGET_SECONDS = 70;
+
+    private const SEARCH_UNAVAILABLE_KEY = 'naigrowth.gemini.search_unavailable';
 
     /**
      * @param  array<int, array{role: string, content: string}>  $history
@@ -97,7 +100,19 @@ class GeminiClient
             $contents[] = ['role' => 'user', 'parts' => $responseParts];
         }
 
-        throw new RuntimeException('NaiGrowth could not finish responding after several tool calls — please try again.');
+        // Still asking for tools after the last round: report what was done
+        // rather than throwing away the work (drafts are already saved).
+        if ($actions === []) {
+            throw new RuntimeException('NaiGrowth could not finish responding after several tool calls — please try again.');
+        }
+
+        $done = collect($actions)->map(fn (array $action) => '- '.$action['summary'])->implode("\n");
+
+        return [
+            'reply' => "I ran out of steps before I could write my summary. Here is what I did:\n\n{$done}\n\nAsk me to continue for the rest.",
+            'actions' => $actions,
+            'sources' => [],
+        ];
     }
 
     /**
@@ -131,6 +146,12 @@ class GeminiClient
     {
         $model = (string) config('services.gemini.model');
 
+        // A free key never gets web search; asking anyway costs a refused call
+        // every round. Remembered for an hour, then tried again.
+        if (Cache::get(self::SEARCH_UNAVAILABLE_KEY)) {
+            $tools = array_values(array_filter($tools, fn (array $tool) => ! array_key_exists('googleSearch', $tool)));
+        }
+
         $payload = [
             'system_instruction' => ['parts' => [['text' => $systemPrompt]]],
             'contents' => $contents,
@@ -162,6 +183,8 @@ class GeminiClient
         $withoutSearch = array_values(array_filter($tools, fn (array $tool) => ! array_key_exists('googleSearch', $tool)));
 
         if ($response->status() === 429 && count($withoutSearch) < count($tools)) {
+            Cache::put(self::SEARCH_UNAVAILABLE_KEY, true, now()->addHour());
+
             return $this->call($apiKey, $systemPrompt, $contents, $withoutSearch, $noToolCalls);
         }
 

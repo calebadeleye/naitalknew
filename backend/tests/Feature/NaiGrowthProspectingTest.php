@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Client;
+use App\Models\HostingPlan;
+use App\Models\HostingService;
 use App\Models\NaiGrowthEmailDraft;
 use App\Models\User;
 use App\Services\NaiGrowth\NaiGrowthToolExecutor;
@@ -258,6 +261,38 @@ class NaiGrowthProspectingTest extends TestCase
             NaiGrowthEmailDraft::where('recipient_email', 'shop@example.ng')->value('body'));
         $this->assertSame("Hello Ada,\n\nSee https://naipay.naitalk.com/for-sellers.\n\nShall I send a walkthrough?",
             NaiGrowthEmailDraft::where('recipient_email', 'other@example.ng')->value('body'));
+    }
+
+    public function test_our_own_clients_are_never_pitched(): void
+    {
+        $this->seed(\Database\Seeders\HostingPlanSeeder::class);
+        $owner = User::factory()->create(['role' => 'client', 'email' => 'owner@gmail.com']);
+        $client = Client::query()->create([
+            'user_id' => $owner->id, 'client_code' => 'CLT-NG-1', 'company_name' => 'Gems Coaching',
+            'account_type' => 'billing_client', 'client_status' => 'active', 'status' => 'active', 'country' => 'Nigeria',
+        ]);
+        HostingService::query()->create([
+            'client_id' => $client->id, 'hosting_plan_id' => HostingPlan::query()->value('id'), 'service_number' => 'SRV-NG-1',
+            'primary_domain' => 'gemscoaching.com', 'status' => 'active', 'billing_cycle' => 'annual', 'renews_at' => now()->addMonth(),
+        ]);
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $tools = app(NaiGrowthToolExecutor::class);
+
+        $this->assertSame('Gems Coaching', $tools->clientForWebsite('https://www.gemscoaching.com/about'));
+        $this->assertNull($tools->clientForWebsite('someshop.ng'));
+
+        $tools->rememberClientContacts(['GemsTeam@gmail.com']);
+
+        foreach (['info@gemscoaching.com', 'owner@gmail.com', 'gemsteam@gmail.com'] as $address) {
+            try {
+                $tools->draftEmail($admin->id, $address, null, 'Hi', 'Hello there.');
+                $this->fail("Pitched our own client at {$address}.");
+            } catch (InvalidArgumentException $exception) {
+                $this->assertStringContainsString("NAI TALK's own clients", $exception->getMessage());
+            }
+        }
+
+        $this->assertArrayHasKey('draft_id', $tools->draftEmail($admin->id, 'shop@someshop.ng', null, 'Hi', 'Hello there.'));
     }
 
     public function test_a_discarded_draft_does_not_block_a_new_one(): void

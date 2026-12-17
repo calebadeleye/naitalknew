@@ -3,6 +3,7 @@
 namespace App\Services\NaiGrowth;
 
 use App\Models\Client;
+use App\Models\HostingService;
 use App\Models\NaiGrowthEmailDraft;
 use App\Models\WebsiteQuoteRequest;
 use InvalidArgumentException;
@@ -22,6 +23,66 @@ class NaiGrowthToolExecutor
     // Mirrors WebsiteQuoteController::STATUSES so NaiGrowth can't set a lead
     // to a status the rest of the admin UI doesn't understand.
     private const LEAD_STATUSES = ['new', 'contacted', 'qualified', 'quoted', 'converted', 'closed', 'spam'];
+
+    /** Emails found on our own clients' sites during this request — never pitched. */
+    private array $clientContactEmails = [];
+
+    /**
+     * The NAI TALK client a website belongs to, if we host it. Our clients are
+     * never cold-pitched; their website problems are work for our team.
+     */
+    public function clientForWebsite(string $url): ?string
+    {
+        $host = $this->bareHost($url);
+
+        if ($host === '') {
+            return null;
+        }
+
+        $service = HostingService::query()
+            ->with('client.user')
+            ->whereIn('primary_domain', [$host, "www.{$host}"])
+            ->first();
+
+        return $service ? ($service->client?->company_name ?: $service->client?->user?->name ?: "client #{$service->client_id}") : null;
+    }
+
+    /** @param  array<int, string>  $emails */
+    public function rememberClientContacts(array $emails): void
+    {
+        foreach ($emails as $email) {
+            $this->clientContactEmails[] = strtolower(trim($email));
+        }
+    }
+
+    private function clientOwning(string $email): ?string
+    {
+        if (in_array($email, $this->clientContactEmails, true)) {
+            return 'a NAI TALK client (this address is on their website)';
+        }
+
+        if ($client = $this->clientForWebsite((string) substr(strrchr($email, '@') ?: '', 1))) {
+            return $client;
+        }
+
+        $owner = Client::query()
+            ->with('user')
+            ->where(fn ($query) => $query
+                ->whereRaw('LOWER(support_email) = ?', [$email])
+                ->orWhereRaw('LOWER(billing_email) = ?', [$email])
+                ->orWhereHas('user', fn ($user) => $user->whereRaw('LOWER(email) = ?', [$email])))
+            ->first();
+
+        return $owner ? ($owner->company_name ?: $owner->user?->name ?: "client #{$owner->id}") : null;
+    }
+
+    private function bareHost(string $url): string
+    {
+        $url = trim(strtolower($url));
+        $host = (string) (parse_url(str_contains($url, '://') ? $url : "https://{$url}", PHP_URL_HOST) ?? '');
+
+        return (string) preg_replace('/^www\./', '', $host);
+    }
 
     /**
      * @return array{summary: string, lead: array}
@@ -169,6 +230,10 @@ class NaiGrowthToolExecutor
 
         if (trim($subject) === '' || trim($body) === '') {
             throw new InvalidArgumentException('Both subject and body are required to draft an email.');
+        }
+
+        if ($client = $this->clientOwning($recipientEmail)) {
+            throw new InvalidArgumentException("{$recipientEmail} belongs to {$client}, one of NAI TALK's own clients. Never pitch our clients — report their website problems to the owner as work for our team instead.");
         }
 
         $this->assertOwnLinksExist($body);

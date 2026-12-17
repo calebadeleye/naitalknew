@@ -759,6 +759,9 @@ FINDING SHOPS
    independent Nigerian brands, not guessed domains), draft what fits, and
    say the owner can send you names or websites for more. Never keep
    guessing domains: each check takes time and the reply must finish.
+   Call check_website for ALL the sites you picked at once, in a single
+   step (several calls together), not one site per step — you have only a
+   few steps per reply.
 2. Skip a site that isn't reachable, doesn't sell online, has no contact
    email, or already shows NaiPay. Prefer small and medium independent
    shops (Shopify, WooCommerce, Bumpa, Selar, Instagram-led stores) over

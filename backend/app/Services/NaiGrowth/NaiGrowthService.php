@@ -132,7 +132,7 @@ class NaiGrowthService
                 (int) ($args['client_id'] ?? 0),
                 (string) ($args['note'] ?? ''),
             ),
-            'check_website' => $this->websites->check((string) ($args['url'] ?? '')),
+            'check_website' => $this->checkWebsite((string) ($args['url'] ?? '')),
             'draft_email' => $this->tools->draftEmail(
                 $user->id,
                 (string) ($args['recipient_email'] ?? ''),
@@ -142,6 +142,23 @@ class NaiGrowthService
             ),
             default => throw new InvalidArgumentException("Unknown tool: {$name}"),
         };
+    }
+
+    private function checkWebsite(string $url): array
+    {
+        $result = $this->websites->check($url);
+        $client = $this->tools->clientForWebsite($url);
+
+        if ($client === null) {
+            return $result;
+        }
+
+        $this->tools->rememberClientContacts($result['contact_emails'] ?? []);
+
+        return array_merge($result, [
+            'naitalk_client' => $client,
+            'summary' => "NAI TALK'S OWN CLIENT ({$client}) — we host this site. Do NOT pitch or email them; report any website problems below to the owner as work for our team. ".($result['summary'] ?? ''),
+        ]);
     }
 
     private function toolDeclarations(): array

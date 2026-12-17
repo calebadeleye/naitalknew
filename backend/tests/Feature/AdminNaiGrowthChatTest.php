@@ -123,6 +123,11 @@ class AdminNaiGrowthChatTest extends TestCase
             ->assertJsonPath('reply', 'Revenue is ₦400,000 so far.');
 
         Http::assertSentCount(2);
+
+        // The refusal is remembered: the next question doesn't ask for search again.
+        $this->postJson('/api/v1/admin/naigrowth/chat', ['message' => 'And this week?'])->assertOk();
+
+        Http::assertSentCount(3);
     }
 
     public function test_a_brief_gemini_overload_is_retried_quietly(): void
@@ -229,7 +234,7 @@ class AdminNaiGrowthChatTest extends TestCase
         $this->assertSame([], $response->json('actions_taken'));
     }
 
-    public function test_a_gemini_that_never_stops_calling_tools_is_capped_and_fails_cleanly(): void
+    public function test_a_gemini_that_never_stops_calling_tools_is_capped_and_reports_what_it_did(): void
     {
         $this->actingAsAdmin();
         $lead = $this->makeLead();
@@ -240,11 +245,13 @@ class AdminNaiGrowthChatTest extends TestCase
             ),
         ]);
 
-        $this->postJson('/api/v1/admin/naigrowth/chat', [
+        $reply = $this->postJson('/api/v1/admin/naigrowth/chat', [
             'message' => 'Mark the lead as contacted.',
-        ])->assertStatus(502)->assertJsonFragment([
-            'message' => "NaiGrowth couldn't reach Gemini — NaiGrowth could not finish responding after several tool calls — please try again.",
-        ]);
+        ])->assertOk()->json('reply');
+
+        $this->assertStringStartsWith('I ran out of steps before I could write my summary.', $reply);
+        $this->assertStringContainsString('Ask me to continue', $reply);
+        Http::assertSentCount(8);
     }
 
     public function test_a_long_tool_run_stops_calling_tools_and_answers_with_what_it_has(): void
