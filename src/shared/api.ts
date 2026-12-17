@@ -21,7 +21,12 @@ export async function laravelApi<T>(path: string, token?: string, options: Reque
   const payload = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(payload.message || payload.error || "Laravel API request failed");
+    const timedOut = [502, 503, 504, 524].includes(response.status) && !payload.message && !payload.error;
+    throw new Error(
+      payload.message ||
+        payload.error ||
+        (timedOut ? "The server took too long to answer — please try again." : "Laravel API request failed"),
+    );
   }
 
   return payload as T;

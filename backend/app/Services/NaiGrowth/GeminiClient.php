@@ -14,7 +14,14 @@ class GeminiClient
     // (the call, then the reply to its result). Prospecting takes more — check
     // the shops, then draft the emails, then reply — so allow 6, which still
     // guarantees the loop below terminates.
-    private const MAX_TOOL_ROUNDS = 6;
+    private const MAX_TOOL_ROUNDS = 8;
+
+    /**
+     * Cloudflare drops a request after 100s, and the owner then sees only a
+     * bare "request failed". Past this many seconds no more tools run and
+     * the model must answer with what it has.
+     */
+    private const TIME_BUDGET_SECONDS = 70;
 
     /**
      * @param  array<int, array{role: string, content: string}>  $history
@@ -44,9 +51,14 @@ class GeminiClient
             ->all();
 
         $actions = [];
+        $startedAt = now();
+        $outOfTime = fn (): bool => $startedAt->diffInSeconds(now(), true) >= self::TIME_BUDGET_SECONDS;
 
         for ($round = 0; $round < self::MAX_TOOL_ROUNDS; $round++) {
-            $response = $this->call($apiKey, $systemPrompt, $contents, $tools);
+            // Last round, or out of time: the model may not call tools any more,
+            // so it reports what it has instead of the whole reply failing.
+            $finalRound = $round === self::MAX_TOOL_ROUNDS - 1 || $outOfTime();
+            $response = $this->call($apiKey, $systemPrompt, $contents, $tools, $finalRound);
             $parts = $response->json('candidates.0.content.parts') ?? [];
             $functionCalls = array_values(array_filter($parts, fn (array $part) => isset($part['functionCall'])));
 
@@ -66,6 +78,12 @@ class GeminiClient
             foreach ($functionCalls as $part) {
                 $name = (string) $part['functionCall']['name'];
                 $args = (array) ($part['functionCall']['args'] ?? []);
+
+                if ($outOfTime()) {
+                    $responseParts[] = ['functionResponse' => ['name' => $name, 'response' => ['error' => 'Not run: this reply is out of time. Report what you have so far and tell the owner to ask again for the rest.']]];
+
+                    continue;
+                }
 
                 try {
                     $result = $toolHandler($name, $args);
@@ -109,7 +127,7 @@ class GeminiClient
             ->all();
     }
 
-    private function call(string $apiKey, string $systemPrompt, array $contents, array $tools): Response
+    private function call(string $apiKey, string $systemPrompt, array $contents, array $tools, bool $noToolCalls = false): Response
     {
         $model = (string) config('services.gemini.model');
 
@@ -120,6 +138,10 @@ class GeminiClient
 
         if ($tools !== []) {
             $payload['tools'] = $tools;
+
+            if ($noToolCalls) {
+                $payload['toolConfig'] = ['functionCallingConfig' => ['mode' => 'NONE']];
+            }
         }
 
         $response = Http::baseUrl('https://generativelanguage.googleapis.com/v1beta')
@@ -140,7 +162,7 @@ class GeminiClient
         $withoutSearch = array_values(array_filter($tools, fn (array $tool) => ! array_key_exists('googleSearch', $tool)));
 
         if ($response->status() === 429 && count($withoutSearch) < count($tools)) {
-            return $this->call($apiKey, $systemPrompt, $contents, $withoutSearch);
+            return $this->call($apiKey, $systemPrompt, $contents, $withoutSearch, $noToolCalls);
         }
 
         if ($response->failed()) {

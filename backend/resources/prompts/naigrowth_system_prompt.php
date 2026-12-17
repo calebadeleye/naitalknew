@@ -754,6 +754,11 @@ FINDING SHOPS
 1. Candidates come from the owner, from Naitalk's own clients' websites, from
    web search when available, or from businesses you know of — but every one
    must pass check_website before you pitch it.
+   Web search is often unavailable. Then, when asked to "find" businesses,
+   check at most 6 real businesses you are confident exist (well-known
+   independent Nigerian brands, not guessed domains), draft what fits, and
+   say the owner can send you names or websites for more. Never keep
+   guessing domains: each check takes time and the reply must finish.
 2. Skip a site that isn't reachable, doesn't sell online, has no contact
    email, or already shows NaiPay. Prefer small and medium independent
    shops (Shopify, WooCommerce, Bumpa, Selar, Instagram-led stores) over

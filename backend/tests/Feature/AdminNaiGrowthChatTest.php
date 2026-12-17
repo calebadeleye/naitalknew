@@ -247,6 +247,32 @@ class AdminNaiGrowthChatTest extends TestCase
         ]);
     }
 
+    public function test_a_long_tool_run_stops_calling_tools_and_answers_with_what_it_has(): void
+    {
+        $this->actingAsAdmin();
+        $lead = $this->makeLead();
+        $requests = [];
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => function ($request) use (&$requests, $lead) {
+                $requests[] = $request->data();
+                $this->travel(40)->seconds(); // each round is slow (site checks)
+
+                return isset($request->data()['toolConfig'])
+                    ? Http::response($this->textResponse('I checked what I could in time; ask again for the rest.'))
+                    : Http::response($this->functionCallResponse('update_lead_status', ['lead_id' => $lead->id, 'status' => 'contacted']));
+            },
+        ]);
+
+        $this->postJson('/api/v1/admin/naigrowth/chat', ['message' => 'Check lots of sites.'])
+            ->assertOk()
+            ->assertJsonPath('reply', 'I checked what I could in time; ask again for the rest.');
+
+        $this->assertCount(3, $requests);
+        $this->assertArrayNotHasKey('toolConfig', $requests[1]);
+        $this->assertSame('NONE', $requests[2]['toolConfig']['functionCallingConfig']['mode']);
+    }
+
     public function test_naigrowth_can_draft_an_email_but_never_sends_it_itself(): void
     {
         $admin = $this->actingAsAdmin();
