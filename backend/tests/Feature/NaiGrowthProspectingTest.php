@@ -15,16 +15,32 @@ class NaiGrowthProspectingTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** A checker that treats every test host as a public website. */
-    private function checker(): WebsiteProspectChecker
+    /**
+     * A checker that treats every test host as a public website and reads its
+     * certificate from $certificateValidTo instead of the network.
+     */
+    private function checker(?int $certificateValidTo = null): WebsiteProspectChecker
     {
-        return new class extends WebsiteProspectChecker
+        return new class($certificateValidTo ?? now()->addDays(80)->timestamp) extends WebsiteProspectChecker
         {
+            public function __construct(private readonly int $validTo) {}
+
             protected function isPublicHost(string $host): bool
             {
                 return ! in_array($host, ['localhost', '127.0.0.1', '10.0.0.5'], true);
             }
+
+            protected function certificate(string $host): ?array
+            {
+                return ['valid_to' => $this->validTo];
+            }
         };
+    }
+
+    /** A healthy page: mobile-ready, current footer. */
+    private function page(string $body): string
+    {
+        return '<html><head><meta name="viewport" content="width=device-width"></head><body>'.$body.'<footer>© '.now()->year.'</footer></body></html>';
     }
 
     public function test_it_recognises_an_online_shop_its_payments_and_its_contact_email(): void
@@ -69,6 +85,77 @@ class NaiGrowthProspectingTest extends TestCase
 
         $this->assertSame(['sales@example.ng', 'tolawigs@gmail.com'], $result['contact_emails']);
         $this->assertSame(['Tola Wigs', 'Bone straight wigs', 'Pixie Curl Bob 12"'], $result['page_highlights']);
+    }
+
+    public function test_a_healthy_site_has_no_website_issues(): void
+    {
+        Http::fake([
+            'http://goodsite.example.ng/' => Http::response('', 301, ['Location' => 'https://goodsite.example.ng/']),
+            'https://goodsite.example.ng' => Http::response($this->page('<h1>Good Site</h1>')),
+        ]);
+
+        $result = $this->checker()->check('goodsite.example.ng');
+
+        $this->assertSame([], $result['website_issues']);
+        $this->assertStringContainsString('no website problems found', $result['summary']);
+    }
+
+    public function test_it_reports_the_problems_a_visitor_would_notice(): void
+    {
+        Http::fake([
+            'http://oldsite.example.ng/' => Http::response('<html>same site, no redirect</html>', 200),
+            'https://oldsite.example.ng' => Http::response(<<<'HTML'
+                <html><head><meta name="generator" content="WordPress 5.4.2"><title>Okafor Motors</title></head>
+                <body><img src="http://oldsite.example.ng/logo.jpg">
+                <b>Warning</b>: Undefined variable $x in /home/site/index.php on line 3
+                <footer>&copy; 2019 Okafor Motors</footer></body></html>
+                HTML),
+        ]);
+
+        $issues = $this->checker(now()->addDays(5)->timestamp)->check('oldsite.example.ng')['website_issues'];
+
+        $this->assertContains('SSL certificate expires in 5 day(s)', $issues);
+        $this->assertContains('the http:// address does not redirect to the secure https:// one', $issues);
+        $this->assertContains('some images or scripts load over insecure http://, so browsers may flag the page', $issues);
+        $this->assertContains('no mobile layout (no viewport tag) — the site is hard to use on phones', $issues);
+        $this->assertContains('the footer still says © 2019, so the site looks unmaintained', $issues);
+        $this->assertContains('the page shows PHP warning messages to visitors', $issues);
+        $this->assertContains('runs an outdated WordPress (5.4), which is a security risk', $issues);
+    }
+
+    public function test_an_expired_certificate_is_reported(): void
+    {
+        Http::fake([
+            'http://expired.example.ng/' => Http::response('', 301, ['Location' => 'https://expired.example.ng/']),
+            'https://expired.example.ng' => Http::response($this->page('<h1>Expired</h1>')),
+        ]);
+
+        $issues = $this->checker(now()->subDays(10)->timestamp)->check('expired.example.ng')['website_issues'];
+
+        $this->assertSame(['SSL certificate expired 10 day(s) ago'], $issues);
+    }
+
+    public function test_a_shop_with_a_product_labelled_coming_soon_is_not_a_coming_soon_site(): void
+    {
+        Http::fake([
+            'http://shop.example.ng/' => Http::response('', 301, ['Location' => 'https://shop.example.ng/']),
+            'https://shop.example.ng' => Http::response($this->page('<title>Glow Shop</title><h1>Glow Shop</h1>'.str_repeat('<p>Vitamin C serum ₦12,000 — in stock. Retinol night cream ₦15,500.</p>', 12).'<span class="badge">Coming soon</span>')),
+            'http://soon.example.ng/' => Http::response('', 301, ['Location' => 'https://soon.example.ng/']),
+            'https://soon.example.ng' => Http::response($this->page('<title>Ade Foods | Coming Soon</title><h1>We are launching soon</h1>')),
+        ]);
+
+        $this->assertSame([], $this->checker()->check('shop.example.ng')['website_issues']);
+        $this->assertSame(['the site is only a "coming soon" page'], $this->checker()->check('soon.example.ng')['website_issues']);
+    }
+
+    public function test_a_site_whose_home_page_errors_is_reported_with_the_status(): void
+    {
+        Http::fake(['https://broken.example.ng' => Http::response('Service Unavailable', 503)]);
+
+        $result = $this->checker()->check('broken.example.ng');
+
+        $this->assertFalse($result['reachable']);
+        $this->assertSame(['the home page answers with an error (HTTP 503)'], $result['website_issues']);
     }
 
     public function test_a_plain_company_site_is_not_called_a_shop(): void
@@ -124,7 +211,7 @@ class NaiGrowthProspectingTest extends TestCase
             $tools->draftEmail($admin->id, 'hello@adunnifabrics.com.ng', 'Adunni Fabrics', 'Another idea', 'Hi again');
             $this->fail('A second draft to the same address was allowed.');
         } catch (InvalidArgumentException $exception) {
-            $this->assertStringContainsString('already a draft', $exception->getMessage());
+            $this->assertStringContainsString('already an email', $exception->getMessage());
         }
 
         NaiGrowthEmailDraft::query()->update(['status' => 'sent', 'sent_at' => now()]);

@@ -63,6 +63,8 @@ class WebsiteProspectChecker
         'naipay' => 'NaiPay',
     ];
 
+    private const SSL_PROBLEM = 'SSL certificate problem — browsers warn visitors the site is "Not secure"';
+
     private const SHOP_SIGNALS = [
         'add to cart', 'add-to-cart', 'add_to_cart', 'buy now', 'shop now', 'checkout', '/cart', 'product-price',
         'in stock', 'out of stock', 'shopping bag', 'order now', 'pay on delivery', 'delivery fee',
@@ -72,13 +74,39 @@ class WebsiteProspectChecker
     public function check(string $url): array
     {
         $url = $this->normalise($url);
+        $issues = [];
         $home = $this->fetch($url);
 
-        if ($home === null) {
+        // A broken certificate is a lead in itself: note it, then read the site anyway.
+        if (($home['error'] ?? null) === 'ssl') {
+            $issues[] = self::SSL_PROBLEM;
+            $home = $this->fetch($url, verifySsl: false);
+        }
+
+        // Nothing on https at all: does the site only work on plain http?
+        if (isset($home['error']) && in_array($home['error'], ['connection', 'timeout'], true) && str_starts_with($url, 'https://')) {
+            $plain = $this->fetch('http://'.Str::after($url, 'https://'));
+
+            if (! isset($plain['error'])) {
+                $issues[] = 'no HTTPS — the site only opens on insecure http://';
+                $home = $plain;
+            }
+        }
+
+        if (isset($home['error'])) {
+            $issues[] = match ($home['error']) {
+                'dns' => "the domain doesn't point anywhere (no DNS record)",
+                'timeout' => 'the site did not load within '.self::TIMEOUT_SECONDS.' seconds',
+                'http' => "the home page answers with an error (HTTP {$home['status']})",
+                'blocked' => 'not a public website',
+                default => 'the site refused the connection',
+            };
+
             return [
-                'summary' => "Could not open {$url} — the site didn't answer or refused the visit.",
+                'summary' => "Could not open {$url}: ".end($issues).'.',
                 'url' => $url,
                 'reachable' => false,
+                'website_issues' => $issues,
             ];
         }
 
@@ -87,7 +115,14 @@ class WebsiteProspectChecker
         $contactHtml = '';
 
         if ($contactUrl = $this->contactPageUrl($html, $finalUrl)) {
-            $contactHtml = $this->fetch($contactUrl)['body'] ?? '';
+            $contactHtml = $this->fetch($contactUrl, verifySsl: false)['body'] ?? '';
+        }
+
+        $issues = array_merge($issues, $this->healthIssues($html, $finalUrl, (float) $home['seconds']));
+
+        // "Expired N days ago" says the same as the general warning, more precisely.
+        if (preg_grep('/^SSL certificate expired/', $issues)) {
+            $issues = array_values(array_diff($issues, [self::SSL_PROBLEM]));
         }
 
         $lower = strtolower($html);
@@ -109,9 +144,10 @@ class WebsiteProspectChecker
 
         $verdict = $sellsOnline ? 'sells online' : 'does not look like an online shop';
         $contact = $emails !== [] ? 'contact email '.implode(', ', $emails) : 'no email address on the site';
+        $health = $issues === [] ? 'no website problems found' : count($issues).' website problem(s): '.implode('; ', $issues);
 
         return [
-            'summary' => "{$finalUrl}: {$verdict}".($platforms ? ' ('.implode(', ', $platforms).')' : '').'; payments: '.($payments ? implode(', ', $payments) : 'none seen')."; {$contact}.",
+            'summary' => "{$finalUrl}: {$verdict}".($platforms ? ' ('.implode(', ', $platforms).')' : '').'; payments: '.($payments ? implode(', ', $payments) : 'none seen')."; {$contact}; {$health}.",
             'url' => $finalUrl,
             'reachable' => true,
             'business_name' => $title,
@@ -122,11 +158,117 @@ class WebsiteProspectChecker
             'payment_providers_seen' => $payments,
             'shop_signals' => $signals,
             'prices_seen' => $prices,
+            'website_issues' => $issues,
+            'load_seconds' => round((float) $home['seconds'], 1),
             'contact_emails' => $emails,
             'phones' => $phones,
             'whatsapp' => $whatsapp,
             'contact_page' => $contactUrl ?: null,
         ];
+    }
+
+    /**
+     * Problems a visitor (or Google) would notice, each written so it can be
+     * repeated to the business owner as-is. Only things actually observed.
+     *
+     * @return array<int, string>
+     */
+    private function healthIssues(string $html, string $finalUrl, float $seconds): array
+    {
+        $issues = [];
+        $lower = strtolower($html);
+        $host = (string) parse_url($finalUrl, PHP_URL_HOST);
+        $isHttps = str_starts_with($finalUrl, 'https://');
+
+        if ($isHttps && ($certificate = $this->certificate($host))) {
+            $days = (int) round((($certificate['valid_to'] ?? 0) - time()) / 86400);
+
+            if ($days < 0) {
+                $issues[] = 'SSL certificate expired '.abs($days).' day(s) ago';
+            } elseif ($days < 21) {
+                $issues[] = "SSL certificate expires in {$days} day(s)";
+            }
+        }
+
+        if ($isHttps) {
+            $plain = $this->fetch('http://'.$host.'/', followRedirects: false);
+
+            if (($plain['status'] ?? null) === 200) {
+                $issues[] = 'the http:// address does not redirect to the secure https:// one';
+            }
+
+            if (preg_match('~<(?:img|script|iframe|link)[^>]+(?:src|href)=["\']http://(?!localhost)~i', $html)) {
+                $issues[] = 'some images or scripts load over insecure http://, so browsers may flag the page';
+            }
+        }
+
+        if ($seconds > 4) {
+            $issues[] = sprintf('slow: the home page took %.1f seconds to load', $seconds);
+        }
+
+        if (! preg_match('/<meta[^>]+name=["\']viewport["\']/i', $html)) {
+            $issues[] = 'no mobile layout (no viewport tag) — the site is hard to use on phones';
+        }
+
+        if (preg_match_all('/(?:©|&copy;|&#169;|copyright)\s*(?:\d{4}\s*[-–]\s*)?((?:19|20)\d{2})/i', $html, $years) && $years[1] !== []) {
+            $latest = max(array_map('intval', $years[1]));
+
+            if ($latest < (int) now()->year - 1) {
+                $issues[] = "the footer still says © {$latest}, so the site looks unmaintained";
+            }
+        }
+
+        foreach ([
+            'error establishing a database connection' => 'the site shows "Error establishing a database connection"',
+            'fatal error' => 'the page shows a PHP "Fatal error"',
+            'parse error' => 'the page shows a PHP "Parse error"',
+            '<b>warning</b>:' => 'the page shows PHP warning messages to visitors',
+            '<b>deprecated</b>:' => 'the page shows PHP "Deprecated" messages to visitors',
+            'account has been suspended' => 'the hosting account is suspended',
+            'account suspended' => 'the hosting account is suspended',
+            'index of /' => 'the home page is a bare file listing ("Index of /")',
+            'just another wordpress site' => 'the WordPress default tagline "Just another WordPress site" is still showing',
+        ] as $needle => $issue) {
+            if (str_contains($lower, $needle) && ! in_array($issue, $issues, true)) {
+                $issues[] = $issue;
+            }
+        }
+
+        // Only when it is what the page is about — shops label single products "coming soon".
+        $headline = strtolower(($this->title($html) ?? '').' '.(preg_match('~<h1[^>]*>(.*?)</h1>~is', $html, $h1) ? strip_tags($h1[1]) : ''));
+        $visibleText = trim((string) preg_replace('/\s+/', ' ', strip_tags((string) preg_replace('~<(script|style)[^>]*>.*?</\1>~is', '', $html))));
+
+        foreach (['coming soon' => 'the site is only a "coming soon" page', 'under construction' => 'the site says it is "under construction"'] as $needle => $issue) {
+            if (str_contains($headline, $needle) || (mb_strlen($visibleText) < 600 && str_contains($lower, $needle))) {
+                $issues[] = $issue;
+            }
+        }
+
+        if (preg_match('/<meta[^>]+name=["\']generator["\'][^>]+content=["\']WordPress (\d+)\.(\d+)/i', $html, $wp) && (int) $wp[1] < 6) {
+            $issues[] = "runs an outdated WordPress ({$wp[1]}.{$wp[2]}), which is a security risk";
+        }
+
+        return $issues;
+    }
+
+    /**
+     * The site's TLS certificate, or null when it can't be read.
+     *
+     * @return array{valid_to: int}|null
+     */
+    protected function certificate(string $host): ?array
+    {
+        $context = stream_context_create(['ssl' => ['capture_peer_cert' => true, 'verify_peer' => false, 'verify_peer_name' => false, 'SNI_enabled' => true, 'peer_name' => $host]]);
+        $client = @stream_socket_client("ssl://{$host}:443", $errno, $errstr, 5, STREAM_CLIENT_CONNECT, $context);
+
+        if (! $client) {
+            return null;
+        }
+
+        $parsed = openssl_x509_parse(stream_context_get_params($client)['options']['ssl']['peer_certificate'] ?? '');
+        fclose($client);
+
+        return is_array($parsed) && isset($parsed['validTo_time_t']) ? ['valid_to' => (int) $parsed['validTo_time_t']] : null;
     }
 
     private function normalise(string $url): string
@@ -146,25 +288,33 @@ class WebsiteProspectChecker
         return $url;
     }
 
-    /** @return array{body: string, url: string}|null */
-    private function fetch(string $url): ?array
+    /**
+     * @return array{body: string, url: string, status: int, seconds: float}|array{error: string, detail?: string, status?: int}
+     */
+    protected function fetch(string $url, bool $verifySsl = true, bool $followRedirects = true): array
     {
         if (! $this->isPublicHost((string) parse_url($url, PHP_URL_HOST))) {
-            return null;
+            return ['error' => 'blocked'];
         }
+
+        $started = microtime(true);
 
         try {
-            $response = Http::timeout(self::TIMEOUT_SECONDS)
+            $request = Http::timeout(self::TIMEOUT_SECONDS)
                 ->connectTimeout(5)
                 ->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; NaiTalkSiteCheck/1.0; +https://www.naitalk.com)', 'Accept' => 'text/html'])
-                ->withOptions(['allow_redirects' => ['max' => 4, 'track_redirects' => true]])
-                ->get($url);
-        } catch (Throwable) {
-            return null;
-        }
+                ->withOptions(['allow_redirects' => $followRedirects ? ['max' => 4, 'track_redirects' => true] : false]);
 
-        if (! $response->successful()) {
-            return null;
+            $response = ($verifySsl ? $request : $request->withoutVerifying())->get($url);
+        } catch (Throwable $exception) {
+            $message = strtolower($exception->getMessage());
+
+            return ['error' => match (true) {
+                str_contains($message, 'ssl') || str_contains($message, 'certificate') => 'ssl',
+                str_contains($message, 'resolve host') => 'dns',
+                str_contains($message, 'timed out') => 'timeout',
+                default => 'connection',
+            }, 'detail' => Str::limit($exception->getMessage(), 200)];
         }
 
         $history = $response->header('X-Guzzle-Redirect-History');
@@ -172,10 +322,23 @@ class WebsiteProspectChecker
 
         // A redirect must not lead the check into our own network.
         if (! $this->isPublicHost((string) parse_url($finalUrl, PHP_URL_HOST))) {
-            return null;
+            return ['error' => 'blocked'];
         }
 
-        return ['body' => substr($response->body(), 0, self::MAX_BYTES), 'url' => $finalUrl];
+        if (! $followRedirects && $response->redirect()) {
+            return ['error' => 'redirect', 'status' => $response->status()];
+        }
+
+        if (! $response->successful()) {
+            return ['error' => 'http', 'status' => $response->status()];
+        }
+
+        return [
+            'body' => substr($response->body(), 0, self::MAX_BYTES),
+            'url' => $finalUrl,
+            'status' => $response->status(),
+            'seconds' => microtime(true) - $started,
+        ];
     }
 
     protected function isPublicHost(string $host): bool

@@ -109,7 +109,7 @@ class NaiGrowthToolExecutor
 
         $earlier = NaiGrowthEmailDraft::query()
             ->where('recipient_email', $recipientEmail)
-            ->whereIn('status', ['pending_review', 'sent'])
+            ->whereIn('status', ['pending_review', 'queued', 'sending', 'sent', 'failed'])
             ->latest('id')
             ->first();
 
@@ -118,7 +118,7 @@ class NaiGrowthToolExecutor
         if ($earlier) {
             throw new InvalidArgumentException($earlier->status === 'sent'
                 ? "{$recipientEmail} was already emailed on {$earlier->sent_at?->toDateString()} (\"{$earlier->subject}\"). Don't draft another; any follow-up happens in the owner's mailbox thread."
-                : "There is already a draft to {$recipientEmail} waiting in the Approval Queue (\"{$earlier->subject}\").");
+                : "There is already an email to {$recipientEmail} ({$earlier->status}: \"{$earlier->subject}\").");
         }
 
         $draft = NaiGrowthEmailDraft::query()->create([

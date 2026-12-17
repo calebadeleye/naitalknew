@@ -21,12 +21,16 @@ class NaiGrowthEmailDraft extends Model
         'status',
         'reviewed_by_user_id',
         'sent_at',
+        'queued_at',
+        'send_attempts',
+        'last_error',
     ];
 
     protected function casts(): array
     {
         return [
             'sent_at' => 'datetime',
+            'queued_at' => 'datetime',
         ];
     }
 

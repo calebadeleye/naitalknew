@@ -124,6 +124,16 @@ return [
         'sender_email' => env('NAIGROWTH_SENDER_EMAIL', 'caleb@naitalk.com'),
         'sender_name' => env('NAIGROWTH_SENDER_NAME', 'Caleb Adeleye'),
         'sender_phone' => env('NAIGROWTH_SENDER_PHONE', '07087057654'),
+        // Cold outreach pace — far below the server's own limits, because new
+        // senders get filtered as spam long before any server cap is reached.
+        // Over the pace, approved emails wait in a queue (naigrowth:send-queued).
+        'send_per_hour' => (int) env('NAIGROWTH_SEND_PER_HOUR', 20),
+        'send_per_day' => (int) env('NAIGROWTH_SEND_PER_DAY', 60),
+        'send_min_gap_seconds' => (int) env('NAIGROWTH_SEND_MIN_GAP_SECONDS', 90),
+        'send_hours' => [(int) env('NAIGROWTH_SEND_FROM_HOUR', 8), (int) env('NAIGROWTH_SEND_UNTIL_HOUR', 18)],
+        'send_timezone' => 'Africa/Lagos',
+        // Who hears about drafts waiting for approval and queued sends that failed.
+        'notify_email' => env('NAIGROWTH_NOTIFY_EMAIL', 'info@naitalk.com'),
     ],
 
 ];

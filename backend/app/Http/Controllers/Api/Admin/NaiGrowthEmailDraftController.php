@@ -6,14 +6,28 @@ use App\Http\Controllers\Controller;
 use App\Models\NaiGrowthEmailDraft;
 use App\Services\Greenmail\Exceptions\MailAuthenticationFailed;
 use App\Services\Greenmail\Exceptions\MailServerUnavailable;
+use App\Services\NaiGrowth\NaiGrowthOutbox;
+use App\Services\NaiGrowth\NaiGrowthSendPacer;
 use App\Services\NaiGrowth\NaiGrowthSender;
 use Illuminate\Http\Request;
 use RuntimeException;
 
 class NaiGrowthEmailDraftController extends Controller
 {
-    public function __construct(private readonly NaiGrowthSender $sender)
+    public function __construct(
+        private readonly NaiGrowthSender $sender,
+        private readonly NaiGrowthOutbox $outbox,
+        private readonly NaiGrowthSendPacer $pacer,
+    ) {
+    }
+
+    /** @return array<string, mixed> */
+    private function senderStatus(): array
     {
+        return $this->sender->status() + [
+            'pace' => $this->pacer->describe(),
+            'queued' => NaiGrowthEmailDraft::query()->where('status', 'queued')->count(),
+        ];
     }
 
     public function index()
@@ -26,7 +40,7 @@ class NaiGrowthEmailDraftController extends Controller
     /** Who approved emails come from, and whether the mailbox is connected. */
     public function sender()
     {
-        return response()->json(['data' => $this->sender->status()]);
+        return response()->json(['data' => $this->senderStatus()]);
     }
 
     public function updateSender(Request $request)
@@ -39,14 +53,14 @@ class NaiGrowthEmailDraftController extends Controller
         ]);
 
         try {
-            $status = $this->sender->save($validated['email'], $validated['name'], (string) ($validated['phone'] ?? ''), $validated['password'] ?? null);
+            $this->sender->save($validated['email'], $validated['name'], (string) ($validated['phone'] ?? ''), $validated['password'] ?? null);
         } catch (MailAuthenticationFailed) {
             return response()->json(['message' => "That password didn't open {$validated['email']}. Use the password you sign in to GreenMail with."], 422);
         } catch (MailServerUnavailable) {
             return response()->json(['message' => 'The mail server is not responding. Please try again in a moment.'], 503);
         }
 
-        return response()->json(['data' => $status]);
+        return response()->json(['data' => $this->senderStatus()]);
     }
 
     public function update(Request $request, NaiGrowthEmailDraft $naiGrowthEmailDraft)
@@ -67,30 +81,28 @@ class NaiGrowthEmailDraftController extends Controller
 
     public function approve(Request $request, NaiGrowthEmailDraft $naiGrowthEmailDraft)
     {
-        if ($naiGrowthEmailDraft->status !== 'pending_review') {
+        // A failed email can be approved again, which puts it back in line.
+        if (! in_array($naiGrowthEmailDraft->status, ['pending_review', 'failed'], true)) {
             return response()->json(['message' => 'This draft has already been '.$naiGrowthEmailDraft->status.'.'], 422);
         }
 
+        $naiGrowthEmailDraft->update(['send_attempts' => 0]);
+
         try {
-            $this->sender->send($naiGrowthEmailDraft);
+            $result = $this->outbox->approve($naiGrowthEmailDraft, $request->user());
         } catch (RuntimeException $exception) {
             report($exception);
 
             return response()->json(['message' => "Could not send this email — {$exception->getMessage()}"], 502);
         }
 
-        $naiGrowthEmailDraft->update([
-            'status' => 'sent',
-            'sent_at' => now(),
-            'reviewed_by_user_id' => $request->user()->id,
-        ]);
-
-        return response()->json(['data' => $naiGrowthEmailDraft->refresh()]);
+        return response()->json(['data' => $naiGrowthEmailDraft->refresh(), 'message' => $result['message']]);
     }
 
     public function discard(Request $request, NaiGrowthEmailDraft $naiGrowthEmailDraft)
     {
-        if ($naiGrowthEmailDraft->status !== 'pending_review') {
+        // Queued and failed emails haven't gone out, so they can still be dropped.
+        if (! in_array($naiGrowthEmailDraft->status, ['pending_review', 'queued', 'failed'], true)) {
             return response()->json(['message' => 'This draft has already been '.$naiGrowthEmailDraft->status.'.'], 422);
         }
 

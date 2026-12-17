@@ -5,6 +5,8 @@ namespace App\Services\NaiGrowth;
 use App\Models\NaiGrowthEmailDraft;
 use App\Models\NaiGrowthMessage;
 use App\Models\User;
+use App\Notifications\NaiGrowthDraftsWaiting;
+use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
 
 class NaiGrowthService
@@ -93,7 +95,22 @@ class NaiGrowthService
 
         if ($draftIds !== []) {
             NaiGrowthEmailDraft::query()->whereIn('id', $draftIds)->update(['naigrowth_message_id' => $assistantMessageId]);
+            $this->notifyDraftsWaiting($draftIds);
         }
+    }
+
+    /** One email to info@ per batch of new drafts — a failure here must not lose the chat reply. */
+    private function notifyDraftsWaiting(array $draftIds): void
+    {
+        $new = NaiGrowthEmailDraft::query()->whereIn('id', $draftIds)->orderBy('id')->get()
+            ->map(fn (NaiGrowthEmailDraft $draft) => [
+                'recipient' => $draft->recipient_name ? "{$draft->recipient_name} <{$draft->recipient_email}>" : $draft->recipient_email,
+                'subject' => $draft->subject,
+            ])->all();
+        $waiting = NaiGrowthEmailDraft::query()->where('status', 'pending_review')->count();
+
+        rescue(fn () => Notification::route('mail', (string) config('services.naigrowth.notify_email'))
+            ->notifyNow(new NaiGrowthDraftsWaiting($new, $waiting)), report: true);
     }
 
     public function clear(User $user): void
@@ -161,7 +178,7 @@ class NaiGrowthService
                     ],
                     [
                         'name' => 'check_website',
-                        'description' => 'Open a business website and report what is really there: whether it sells online, its shop platform, the payment providers it already uses, and the contact emails/phones/WhatsApp it publishes. Use it on every shop before pitching NaiPay, and take recipient emails only from its contact_emails.',
+                        'description' => 'Open a business website and report what is really there: whether it sells online, its products (page_highlights), website_issues (SSL certificate expired/expiring, no HTTPS, errors, suspended, slow, no mobile layout, outdated), and the contact emails/phones/WhatsApp it publishes. Use it on every business before pitching NaiPay (§24) or website services (§25), and take recipient emails only from its contact_emails.',
                         'parameters' => [
                             'type' => 'object',
                             'properties' => [

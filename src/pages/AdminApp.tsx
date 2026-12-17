@@ -2831,8 +2831,10 @@ type NaiGrowthEmailDraftRow = {
   recipient_name: string | null;
   subject: string;
   body: string;
-  status: "pending_review" | "sent" | "discarded";
+  status: "pending_review" | "queued" | "sending" | "sent" | "failed" | "discarded";
   sent_at: string | null;
+  queued_at?: string | null;
+  last_error?: string | null;
   created_at: string;
 };
 
@@ -2842,6 +2844,8 @@ type NaiGrowthSender = {
   phone: string;
   connected: boolean;
   signature: string;
+  pace: string;
+  queued: number;
 };
 
 type NaiGrowthSocialAccountRow = {
@@ -2866,7 +2870,8 @@ const NAIGROWTH_QUICK_PROMPTS = [
   "What should I focus on today?",
   "Which clients can I upsell?",
   "Analyse our revenue.",
-  "Check our clients' websites for online shops and draft NaiPay pitches.",
+  "Find Nigerian online shops and draft NaiPay pitches.",
+  "Find Nigerian business websites with problems (SSL, errors, old design) and draft pitches.",
 ];
 
 export function AdminNaiGrowthPanel({ adminToken }: { adminToken: string }) {
@@ -3087,6 +3092,7 @@ function NaiGrowthApprovalQueue({
   const [notice, setNotice] = useState<{ id: number; text: string; isError: boolean } | null>(null);
 
   const [sender, setSender] = useState<NaiGrowthSender | null>(null);
+  const [banner, setBanner] = useState<string | null>(null);
 
   const pending = drafts.filter((row) => row.status === "pending_review");
   const history = drafts.filter((row) => row.status !== "pending_review");
@@ -3123,9 +3129,11 @@ function NaiGrowthApprovalQueue({
     setNotice(null);
     try {
       await saveEdits(row);
-      await laravelApi(`/api/v1/admin/naigrowth/email-drafts/${row.id}/approve`, adminToken, { method: "POST" });
-      setNotice({ id: row.id, text: "Sent.", isError: false });
+      const response = await laravelApi<{ message?: string }>(`/api/v1/admin/naigrowth/email-drafts/${row.id}/approve`, adminToken, { method: "POST" });
+      // The row leaves the pending list, so say what happened above the queue.
+      setBanner(`${row.recipient_name || row.recipient_email}: ${response.message ?? "Sent."}`);
       onChange();
+      loadSender();
     } catch (err) {
       setNotice({ id: row.id, text: err instanceof Error ? err.message : "Could not send this email.", isError: true });
       loadSender();
@@ -3150,6 +3158,15 @@ function NaiGrowthApprovalQueue({
   return (
     <div className="mt-4">
       <NaiGrowthSenderSettings adminToken={adminToken} sender={sender} onSaved={setSender} />
+
+      {banner && (
+        <div className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-primary/30 bg-primary/10 px-4 py-3 text-sm font-bold text-primary">
+          <span>{banner}</span>
+          <button type="button" className="text-xs text-white/50" onClick={() => setBanner(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {pending.length === 0 ? (
         <div className="rounded-lg border border-white/10 bg-black/20 p-6 text-sm font-bold text-white/60">
@@ -3211,11 +3228,26 @@ function NaiGrowthApprovalQueue({
           <h3 className="text-xs font-bold uppercase tracking-wide text-white/40">History</h3>
           <div className="mt-2 flex flex-col gap-2">
             {history.map((row) => (
-              <div key={row.id} className="flex items-center justify-between rounded-md border border-white/10 bg-black/10 px-3 py-2 text-xs">
-                <span className="text-white/70">
-                  {row.subject} — {row.recipient_name || row.recipient_email}
-                </span>
-                <span className={row.status === "sent" ? "font-bold text-primary" : "font-bold text-white/40"}>{row.status}</span>
+              <div key={row.id} className="rounded-md border border-white/10 bg-black/10 px-3 py-2 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-white/70">
+                    {row.subject} — {row.recipient_name || row.recipient_email}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-3">
+                    {row.status === "queued" && (
+                      <button type="button" className="font-bold text-white/50 underline" disabled={busyId === row.id} onClick={() => void discard(row)}>
+                        Cancel
+                      </button>
+                    )}
+                    {row.status === "failed" && (
+                      <button type="button" className="font-bold text-primary underline" disabled={busyId === row.id} onClick={() => void approve(row)}>
+                        Try again
+                      </button>
+                    )}
+                    <span className={NAIGROWTH_STATUS_STYLE[row.status]}>{NAIGROWTH_STATUS_LABEL[row.status]}</span>
+                  </span>
+                </div>
+                {row.last_error && row.status !== "sent" && <div className="mt-1 text-amber-300/80">{row.last_error}</div>}
               </div>
             ))}
           </div>
@@ -3224,6 +3256,24 @@ function NaiGrowthApprovalQueue({
     </div>
   );
 }
+
+const NAIGROWTH_STATUS_LABEL: Record<NaiGrowthEmailDraftRow["status"], string> = {
+  pending_review: "Waiting for approval",
+  queued: "Queued",
+  sending: "Sending",
+  sent: "Sent",
+  failed: "Failed",
+  discarded: "Discarded",
+};
+
+const NAIGROWTH_STATUS_STYLE: Record<NaiGrowthEmailDraftRow["status"], string> = {
+  pending_review: "font-bold text-white/60",
+  queued: "font-bold text-amber-300",
+  sending: "font-bold text-amber-300",
+  sent: "font-bold text-primary",
+  failed: "font-bold text-red-400",
+  discarded: "font-bold text-white/40",
+};
 
 function NaiGrowthSenderSettings({
   adminToken,
@@ -3277,6 +3327,10 @@ function NaiGrowthSenderSettings({
             {sender.connected
               ? "Connected — approved emails go out from this mailbox and a copy is saved in its GreenMail Sent folder."
               : "Not connected — enter this mailbox's password to send."}
+          </div>
+          <div className="mt-1 text-xs text-white/45">
+            {sender.pace}
+            {sender.queued > 0 && <span className="font-bold text-white/70"> {sender.queued} waiting in the queue now.</span>}
           </div>
         </div>
         {!editing && (

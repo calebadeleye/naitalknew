@@ -8,7 +8,10 @@ use App\Models\User;
 use App\Services\Greenmail\FakeMailGateway;
 use App\Services\Greenmail\MailGateway;
 use App\Services\Greenmail\MailSender;
+use App\Notifications\NaiGrowthSendFailed;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\TransportException;
@@ -29,6 +32,10 @@ class AdminNaiGrowthEmailDraftTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // 10:00 in Lagos: inside sending hours.
+        Carbon::setTestNow(Carbon::parse('2026-12-18 10:00:00', 'Africa/Lagos'));
+        Notification::fake();
 
         $this->mail = new FakeMailGateway;
         $this->mail->addAccount('caleb@naitalk.com', 'mailbox-pass');
@@ -167,6 +174,134 @@ class AdminNaiGrowthEmailDraftTest extends TestCase
 
         $this->assertSame('pending_review', $draft->fresh()->status);
         $this->getJson('/api/v1/admin/naigrowth/sender')->assertJsonPath('data.connected', false);
+    }
+
+    private function approve(NaiGrowthEmailDraft $draft)
+    {
+        return $this->postJson("/api/v1/admin/naigrowth/email-drafts/{$draft->id}/approve")->assertOk();
+    }
+
+    public function test_emails_approved_in_a_burst_are_spaced_out_through_the_queue(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $this->connectMailbox();
+        $first = $this->makeDraft($admin, ['recipient_email' => 'a@shop.ng']);
+        $second = $this->makeDraft($admin, ['recipient_email' => 'b@shop.ng']);
+        $third = $this->makeDraft($admin, ['recipient_email' => 'c@shop.ng']);
+
+        $this->approve($first)->assertJsonPath('data.status', 'sent');
+        $this->approve($second)->assertJsonPath('data.status', 'queued')->assertJsonPath('message', 'Queued (#1) — emails go out at least 90 seconds apart. It goes out automatically.');
+        $this->approve($third)->assertJsonPath('data.status', 'queued');
+        $this->assertCount(1, $this->sent);
+
+        $this->artisan('naigrowth:send-queued')->assertSuccessful();
+        $this->assertCount(1, $this->sent, 'Nothing goes out before the gap has passed.');
+
+        Carbon::setTestNow(now()->addSeconds(91));
+        $this->artisan('naigrowth:send-queued')->assertSuccessful();
+        $this->assertCount(2, $this->sent, 'Only one per gap.');
+        $this->assertSame('sent', $second->fresh()->status);
+        $this->assertSame('queued', $third->fresh()->status);
+
+        Carbon::setTestNow(now()->addSeconds(91));
+        $this->artisan('naigrowth:send-queued');
+        $this->assertSame('sent', $third->fresh()->status);
+        $this->assertCount(3, $this->mail->appended, 'Every one is filed in Sent.');
+    }
+
+    public function test_nothing_goes_out_outside_sending_hours_and_the_queue_catches_up_in_the_morning(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $this->connectMailbox();
+        Carbon::setTestNow(Carbon::parse('2026-12-18 21:30:00', 'Africa/Lagos'));
+        $draft = $this->makeDraft($admin);
+
+        $this->approve($draft)->assertJsonPath('data.status', 'queued');
+        $this->artisan('naigrowth:send-queued');
+        $this->assertSame([], $this->sent);
+
+        Carbon::setTestNow(Carbon::parse('2026-12-19 08:01:00', 'Africa/Lagos'));
+        $this->artisan('naigrowth:send-queued');
+        $this->assertSame('sent', $draft->fresh()->status);
+    }
+
+    public function test_the_hourly_and_daily_limits_hold_emails_back(): void
+    {
+        config(['services.naigrowth.send_per_hour' => 2, 'services.naigrowth.send_min_gap_seconds' => 0]);
+        $admin = $this->actingAsAdmin();
+        $this->connectMailbox();
+        $drafts = collect(range(1, 3))->map(fn ($i) => $this->makeDraft($admin, ['recipient_email' => "shop{$i}@shop.ng"]));
+
+        $drafts->each(fn ($draft) => $this->approve($draft));
+        $this->artisan('naigrowth:send-queued');
+
+        $this->assertSame(['sent', 'sent', 'queued'], $drafts->map(fn ($d) => $d->fresh()->status)->all());
+
+        Carbon::setTestNow(now()->addMinutes(61));
+        $this->artisan('naigrowth:send-queued');
+        $this->assertSame('sent', $drafts[2]->fresh()->status);
+    }
+
+    public function test_a_disconnected_mailbox_pauses_the_queue_and_tells_info_once(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $this->connectMailbox();
+        $this->approve($this->makeDraft($admin, ['recipient_email' => 'a@shop.ng']));
+        $queued = $this->makeDraft($admin, ['recipient_email' => 'b@shop.ng']);
+        $this->approve($queued)->assertJsonPath('data.status', 'queued');
+
+        $this->smtpError = '535 5.7.8 Error: authentication failed';
+        Carbon::setTestNow(now()->addMinutes(2));
+        $this->artisan('naigrowth:send-queued');
+        Carbon::setTestNow(now()->addMinutes(2));
+        $this->artisan('naigrowth:send-queued');
+
+        $this->assertSame('queued', $queued->fresh()->status, 'It stays in line, not failed.');
+        Notification::assertSentOnDemandTimes(NaiGrowthSendFailed::class, 1);
+        Notification::assertSentOnDemand(NaiGrowthSendFailed::class, fn ($n, $channels, $notifiable) => $notifiable->routes['mail'] === 'info@naitalk.com');
+
+        $this->smtpError = null;
+        $this->connectMailbox();
+        Carbon::setTestNow(now()->addMinutes(2));
+        $this->artisan('naigrowth:send-queued');
+        $this->assertSame('sent', $queued->fresh()->status);
+    }
+
+    public function test_an_email_the_server_keeps_refusing_ends_failed_and_info_is_told(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $this->connectMailbox();
+        $this->approve($this->makeDraft($admin, ['recipient_email' => 'a@shop.ng']));
+        $queued = $this->makeDraft($admin, ['recipient_email' => 'b@shop.ng']);
+        $this->approve($queued);
+        $this->smtpError = '550 5.1.1 Recipient address rejected';
+
+        foreach (range(1, 3) as $ignored) {
+            Carbon::setTestNow(now()->addMinutes(2));
+            $this->artisan('naigrowth:send-queued');
+        }
+
+        $queued->refresh();
+        $this->assertSame('failed', $queued->status);
+        $this->assertSame(3, $queued->send_attempts);
+        $this->assertStringContainsString('550', $queued->last_error);
+        Notification::assertSentOnDemandTimes(NaiGrowthSendFailed::class, 1);
+    }
+
+    public function test_a_queued_email_can_still_be_discarded(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $this->connectMailbox();
+        $this->approve($this->makeDraft($admin, ['recipient_email' => 'a@shop.ng']));
+        $queued = $this->makeDraft($admin, ['recipient_email' => 'b@shop.ng']);
+        $this->approve($queued);
+
+        $this->postJson("/api/v1/admin/naigrowth/email-drafts/{$queued->id}/discard")->assertOk();
+        Carbon::setTestNow(now()->addMinutes(2));
+        $this->artisan('naigrowth:send-queued');
+
+        $this->assertCount(1, $this->sent);
+        $this->assertSame('discarded', $queued->fresh()->status);
     }
 
     public function test_discarding_a_pending_draft_never_sends_it(): void

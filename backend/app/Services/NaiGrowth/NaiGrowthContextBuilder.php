@@ -126,14 +126,18 @@ class NaiGrowthContextBuilder
             // Every address already pitched or waiting in the Approval Queue —
             // never draft to these again.
             'already_emailed' => NaiGrowthEmailDraft::query()
-                ->whereIn('status', ['pending_review', 'sent'])
+                ->whereIn('status', ['pending_review', 'queued', 'sending', 'sent', 'failed'])
                 ->latest('id')
                 ->limit(200)
                 ->get(['recipient_email', 'recipient_name', 'status', 'sent_at'])
                 ->map(fn (NaiGrowthEmailDraft $draft) => [
                     'email' => $draft->recipient_email,
                     'name' => $draft->recipient_name,
-                    'status' => $draft->status === 'sent' ? 'sent '.$draft->sent_at?->toDateString() : 'waiting for approval',
+                    'status' => match ($draft->status) {
+                        'sent' => 'sent '.$draft->sent_at?->toDateString(),
+                        'pending_review' => 'waiting for approval',
+                        default => $draft->status,
+                    },
                 ]),
             'open_support_tickets' => SupportTicket::query()->whereNotIn('status', ['closed', 'resolved'])->count(),
             // No metrics ingestion exists yet for any platform -- this only

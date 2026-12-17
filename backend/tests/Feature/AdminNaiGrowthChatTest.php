@@ -9,7 +9,9 @@ use App\Models\User;
 use App\Models\WebsiteQuoteRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
+use App\Notifications\NaiGrowthDraftsWaiting;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -249,6 +251,7 @@ class AdminNaiGrowthChatTest extends TestCase
     {
         $admin = $this->actingAsAdmin();
         Mail::fake();
+        Notification::fake();
 
         Http::fake([
             'generativelanguage.googleapis.com/*' => Http::sequence()
@@ -275,6 +278,13 @@ class AdminNaiGrowthChatTest extends TestCase
 
         $assistantRow = NaiGrowthMessage::query()->where('role', 'assistant')->latest('id')->first();
         $this->assertSame($assistantRow->id, $draft->naigrowth_message_id);
+        // info@ hears that something is waiting for approval.
+        Notification::assertSentOnDemand(
+            NaiGrowthDraftsWaiting::class,
+            fn (NaiGrowthDraftsWaiting $notification, $channels, $notifiable) => $notifiable->routes['mail'] === 'info@naitalk.com'
+                && $notification->totalWaiting === 1
+                && $notification->newDrafts[0]['recipient'] === 'Jane Doe <jane@example.com>',
+        );
     }
 
     public function test_a_reply_grounded_by_google_search_returns_its_sources(): void

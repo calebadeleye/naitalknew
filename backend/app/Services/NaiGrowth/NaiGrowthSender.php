@@ -8,6 +8,7 @@ use App\Services\Greenmail\Exceptions\MailAuthenticationFailed;
 use App\Services\Greenmail\FolderRoles;
 use App\Services\Greenmail\MailGateway;
 use App\Services\Greenmail\MailSender;
+use App\Services\NaiGrowth\Exceptions\SenderNotConnected;
 use Illuminate\Support\Facades\Crypt;
 use RuntimeException;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
@@ -78,6 +79,7 @@ class NaiGrowthSender
     /**
      * Send one approved draft and file it in Sent.
      *
+     * @throws SenderNotConnected when there is no working mailbox password
      * @throws RuntimeException with a message fit for the admin
      */
     public function send(NaiGrowthEmailDraft $draft): void
@@ -85,7 +87,7 @@ class NaiGrowthSender
         $settings = $this->settings();
 
         if ($settings['password_encrypted'] === null) {
-            throw new RuntimeException("Connect the sending mailbox ({$settings['email']}) above before sending.");
+            throw new SenderNotConnected("Connect the sending mailbox ({$settings['email']}) above before sending.");
         }
 
         $password = Crypt::decryptString($settings['password_encrypted']);
@@ -101,7 +103,7 @@ class NaiGrowthSender
             if (preg_match('/\b535\b|authenticat/i', $exception->getMessage())) {
                 $this->forgetPassword();
 
-                throw new RuntimeException("The password for {$settings['email']} has changed. Enter the new one in Sending mailbox, then approve again.", 0, $exception);
+                throw new SenderNotConnected("The password for {$settings['email']} has changed. Enter the new one in Sending mailbox, then approve again.", 0, $exception);
             }
 
             throw new RuntimeException('The mail server did not accept this email: '.$exception->getMessage(), 0, $exception);
