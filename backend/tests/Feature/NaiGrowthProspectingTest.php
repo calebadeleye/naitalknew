@@ -64,6 +64,16 @@ class NaiGrowthProspectingTest extends TestCase
         $this->assertSame([], $result['contact_emails']);
     }
 
+    public function test_a_charity_with_a_paystack_donation_page_is_not_a_shop(): void
+    {
+        Http::fake(['https://helpinghands.org.ng' => Http::response('<html><title>Helping Hands</title><a href="https://paystack.shop/pay/helpinghands">Donate</a><p>info@helpinghands.org.ng</p></html>')]);
+
+        $result = $this->checker()->check('helpinghands.org.ng');
+
+        $this->assertFalse($result['sells_online']);
+        $this->assertSame(['Paystack'], $result['payment_providers_seen']);
+    }
+
     public function test_an_unreachable_site_is_reported_not_guessed(): void
     {
         Http::fake(['*' => Http::response('', 503)]);

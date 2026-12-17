@@ -41,6 +41,13 @@ class WebsiteProspectChecker
         'konga.com' => 'Konga (marketplace link)',
     ];
 
+    /**
+     * Platforms that don't prove a shop on their own: a Paystack/Flutterwave
+     * payment page is often a donation link, a Wix or Squarespace site is often
+     * just a brochure, and a Jumia/Konga link only means they sell elsewhere.
+     */
+    private const WEAK_PLATFORMS = ['Paystack Storefront', 'Flutterwave Store', 'Wix', 'Squarespace', 'Jumia (marketplace link)', 'Konga (marketplace link)'];
+
     /** Text in the page source => payment provider already in use. */
     private const PAYMENTS = [
         'paystack' => 'Paystack',
@@ -88,7 +95,10 @@ class WebsiteProspectChecker
         $payments = $this->matches(strtolower($html.$contactHtml), self::PAYMENTS);
         $signals = array_values(array_filter(self::SHOP_SIGNALS, fn (string $signal) => str_contains($lower, $signal)));
         $prices = preg_match_all('/(?:₦|&#8358;|NGN|N)\s?\d{1,3}(?:,\d{3})+(?:\.\d{2})?/u', $html);
-        $sellsOnline = $platforms !== [] || count($signals) >= 2 || ($prices >= 3 && $signals !== []);
+        $shopPlatform = array_diff($platforms, self::WEAK_PLATFORMS) !== [];
+        $sellsOnline = $shopPlatform
+            || count($signals) >= 2
+            || ($signals !== [] && ($prices >= 3 || $platforms !== []));
 
         $emails = $this->emails($html.' '.$contactHtml, $finalUrl);
         $phones = $this->phones(strip_tags($html.' '.$contactHtml));
