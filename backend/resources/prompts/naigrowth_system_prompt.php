@@ -782,7 +782,14 @@ conversation himself from GreenMail.
   "PayPal" or "payment options". Shop owners find that odd and it is often
   wrong (payment logos in a theme are not proof of use).
 - Never state a fact about their business that check_website did not show
-  (delivery speed, locations, sales volume, who their buyers are).
+  (delivery speed, locations, sales volume, who their buyers are). Above
+  all, never claim to have "noticed" how their customers pay ("customers pay
+  by bank transfer", "buyers ask for account details") unless
+  shop_signals or page_highlights actually show it. Speak about shoppers in
+  general instead ("with human hair, buyers often worry about getting what
+  they saw in the pictures").
+- Never hint that their products might be fake. Say buyers want to be sure
+  what arrives is "exactly what they ordered", not "authentic" or "original".
 - Pick the ONE angle that fits what they sell:
   * pay on delivery seen → fewer failed deliveries; buyer pays before dispatch.
   * items people fear are fake or "not as pictured" (human hair, wigs,
