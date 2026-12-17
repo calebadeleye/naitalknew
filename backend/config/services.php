@@ -118,7 +118,7 @@ return [
     ],
 
     'naigrowth' => [
-        // ₦1,000,000 in kobo — NaiGrowth's monthly revenue target.
+        // ₦10,000,000 in kobo — NaiGrowth's monthly revenue target.
         'monthly_target_kobo' => (int) env('NAIGROWTH_MONTHLY_TARGET_KOBO', 100_000_00 * 100),
     ],
 
