@@ -230,6 +230,22 @@ class NaiGrowthProspectingTest extends TestCase
         $tools->draftEmail($admin->id, 'hello@adunnifabrics.com.ng', null, 'Follow up', 'Hi');
     }
 
+    public function test_a_mistyped_link_to_our_own_pages_is_refused(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $tools = app(NaiGrowthToolExecutor::class);
+
+        try {
+            $tools->draftEmail($admin->id, 'shop@example.ng', null, 'Hi', "See https://www.naipay.naitalk.com/for-sellers — two minutes.");
+            $this->fail('A dead www.naipay link was accepted.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringContainsString('https://naipay.naitalk.com/for-sellers', $exception->getMessage());
+        }
+
+        $ok = $tools->draftEmail($admin->id, 'shop@example.ng', null, 'Hi', "See https://naipay.naitalk.com/for-sellers. Our SSL page is www.naitalk.com/ssl-certificate. Write to caleb@naitalk.com.");
+        $this->assertArrayHasKey('draft_id', $ok);
+    }
+
     public function test_a_discarded_draft_does_not_block_a_new_one(): void
     {
         $admin = User::factory()->create(['role' => 'super_admin']);

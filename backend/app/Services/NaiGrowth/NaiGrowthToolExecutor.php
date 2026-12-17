@@ -87,6 +87,40 @@ class NaiGrowthToolExecutor
         ];
     }
 
+    /** Our own pages a pitch may link to — a mistyped one (e.g. "www.naipay…") is a dead link. */
+    public const OWN_PAGES = [
+        'https://naipay.naitalk.com',
+        'https://naipay.naitalk.com/for-sellers',
+        'https://naipay.naitalk.com/how-it-works',
+        'https://naipay.naitalk.com/fees',
+        'https://www.naitalk.com',
+        'https://www.naitalk.com/ssl-certificate',
+        'https://www.naitalk.com/website-care-plans',
+        'https://www.naitalk.com/website-design',
+        'https://www.naitalk.com/web-hosting',
+        'https://www.naitalk.com/seo-services',
+    ];
+
+    private function assertOwnLinksExist(string $body): void
+    {
+        // Not preceded by "@" or a name character: caleb@naitalk.com is an address, not a link.
+        preg_match_all('~(?<![@\w.-])(?:https?://)?(?:[a-z0-9-]+\.)*naitalk\.com[^\s<>"\')]*~i', $body, $found);
+
+        foreach ($found[0] as $link) {
+            $normalised = rtrim(strtolower($link), '/.,;:!?');
+            $normalised = preg_match('~^https?://~', $normalised) ? (string) preg_replace('~^http://~', 'https://', $normalised) : 'https://'.$normalised;
+
+            // naitalk.com/… redirects to www.naitalk.com/…, so both work.
+            $normalised = (string) preg_replace('~^https://naitalk\.com~', 'https://www.naitalk.com', $normalised);
+
+            if (in_array($normalised, self::OWN_PAGES, true)) {
+                continue;
+            }
+
+            throw new InvalidArgumentException("The link \"{$link}\" is not one of our pages and would be dead. Use one of these exactly: ".implode(', ', self::OWN_PAGES).'.');
+        }
+    }
+
     /**
      * @return array{summary: string, draft_id: int}
      */
@@ -106,6 +140,8 @@ class NaiGrowthToolExecutor
         if (trim($subject) === '' || trim($body) === '') {
             throw new InvalidArgumentException('Both subject and body are required to draft an email.');
         }
+
+        $this->assertOwnLinksExist($body);
 
         $earlier = NaiGrowthEmailDraft::query()
             ->where('recipient_email', $recipientEmail)

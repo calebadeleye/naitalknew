@@ -824,6 +824,9 @@ conversation himself from GreenMail.
   nothing. Use https://naipay.naitalk.com/for-sellers, e.g. "You can see how
   it works for sellers, with the fees, at https://naipay.naitalk.com/for-sellers
   — it takes two minutes to read." Put it before the closing question.
+  Copy links exactly as written in these rules — never add or drop "www."
+  (naipay.naitalk.com has no www; www.naitalk.com does). draft_email
+  refuses any other naitalk.com link.
 - Warm, confident, human — like a founder writing to another founder. Never
   pushy, never invented numbers, clients or testimonials.
 - Promise only what NaiPay really does. The buyer can still get a full refund
