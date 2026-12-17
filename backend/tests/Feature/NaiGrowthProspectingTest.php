@@ -54,6 +54,23 @@ class NaiGrowthProspectingTest extends TestCase
         $this->assertStringContainsString('sells online', $result['summary']);
     }
 
+    public function test_only_the_businesses_own_addresses_are_offered_for_pitching(): void
+    {
+        Http::fake(['https://shop.example.ng' => Http::response(<<<'HTML'
+            <html><title>Tola Wigs</title><body>
+            <p>Questions? example@gmail.com support@starapps.studio jobs@shop.example.ng legal@example.ng</p>
+            <p>Owner: tolawigs@gmail.com — Sales: sales@example.ng</p>
+            <h1>Tola Wigs</h1><h2>Bone straight wigs</h2><h3 class="card__heading">Pixie Curl Bob 12"</h3><h2>Cart</h2>
+            <script>var h = "<h2>not this</h2>";</script>
+            </body></html>
+            HTML)]);
+
+        $result = $this->checker()->check('https://shop.example.ng');
+
+        $this->assertSame(['sales@example.ng', 'tolawigs@gmail.com'], $result['contact_emails']);
+        $this->assertSame(['Tola Wigs', 'Bone straight wigs', 'Pixie Curl Bob 12"'], $result['page_highlights']);
+    }
+
     public function test_a_plain_company_site_is_not_called_a_shop(): void
     {
         Http::fake(['https://lawfirm.example.ng' => Http::response('<html><title>Okafor &amp; Co</title><p>Legal advice since 1998.</p></html>')]);

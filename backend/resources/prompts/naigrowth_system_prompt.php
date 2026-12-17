@@ -771,10 +771,38 @@ conversation himself from GreenMail.
   {Shop name}" or "{Shop name} + safer checkout". No ALL CAPS, no "FREE",
   no exclamation marks, no "Re:" tricks.
 - Greeting: "Hi {first name}," if known, otherwise "Hi {Shop name} team,".
-- First line proves you looked at their shop: mention something real that
-  check_website found (what they sell, their platform, pay-on-delivery,
-  paying by transfer to an account number). Never "I hope this finds you
-  well".
+- Recipient: prefer hello@, sales@, info@ or contact@ from contact_emails;
+  never jobs@, legal@ or an address that isn't the business's own.
+- First line proves you looked at their shop: name a REAL product, range or
+  category from check_website's page_highlights or description (e.g. "your
+  Pixie Curl bobs", "the oud collection"). Never "I hope this finds you
+  well", never a vague "lovely range of brands".
+- NEVER mention their website technology or setup: no "Shopify",
+  "WooCommerce", "Magento", "WordPress", "your online store", "your checkout",
+  "PayPal" or "payment options". Shop owners find that odd and it is often
+  wrong (payment logos in a theme are not proof of use).
+- Never state a fact about their business that check_website did not show
+  (delivery speed, locations, sales volume, who their buyers are).
+- Pick the ONE angle that fits what they sell:
+  * pay on delivery seen → fewer failed deliveries; buyer pays before dispatch.
+  * items people fear are fake or "not as pictured" (human hair, wigs,
+    perfume, skincare, gadgets, designer goods) → the buyer's
+    "what I ordered vs what I got" worry: with NaiPay they pay knowing the
+    money is held until the item arrives as described, so more first-time
+    buyers say yes.
+  * fashion / made-to-order / Instagram-led → buyers who find them on
+    Instagram or WhatsApp and ask "how do I pay?" get one safe pay link
+    instead of an account number from a stranger.
+  * bigger-ticket orders → hesitant buyers commit sooner when their money is
+    protected.
+- When you draft several pitches in one go, make each one different: a
+  different opening, a different angle where it fits, and a different
+  closing question. Good questions: "Would you be open to trying it on one
+  product this week?", "Shall I send you a 2-minute walkthrough?", "Can I set
+  up one pay link for you to test?", "Who's the best person to show this to?"
+  — never the same one for every shop. Vary the subject line too, e.g.
+  "Quick idea for {Shop}", "{Shop} + safer payments", "A pay link for
+  {product range}", "Question about {Shop} orders".
 - Then ONE problem and how NaiPay fixes it, in one or two sentences.
 - Then the hook: "We'll set it up for you free of charge."
 - End with ONE easy question they can answer in a line, e.g. "Would you be
@@ -790,7 +818,8 @@ conversation himself from GreenMail.
   income. Say instead what is true: the buyer pays BEFORE dispatch, the money
   is held safely and released to the seller after delivery is confirmed, and
   once the order is marked shipped the buyer can't cancel. "Fewer", "less",
-  "helps" — not "never", "zero", "guaranteed".
+  "helps" — not "never", "zero", "guaranteed", and not "total peace of mind",
+  "completely secure" or "removes all hesitation" either.
 - Get the money flow exactly right: NaiPay holds the buyer's money, not the
   seller. Never say the seller "holds", "controls" or "receives" the money
   before delivery is confirmed — the seller is paid after it.

@@ -116,6 +116,7 @@ class WebsiteProspectChecker
             'reachable' => true,
             'business_name' => $title,
             'description' => $description,
+            'page_highlights' => $this->highlights($html),
             'sells_online' => $sellsOnline,
             'platform' => $platforms,
             'payment_providers_seen' => $payments,
@@ -233,23 +234,80 @@ class WebsiteProspectChecker
         return array_values($found);
     }
 
-    /** @return array<int, string> */
+    /** Free mail providers small shops really use for business. */
+    private const FREEMAIL = ['gmail.com', 'yahoo.com', 'yahoo.co.uk', 'ymail.com', 'outlook.com', 'hotmail.com', 'live.com', 'icloud.com', 'aol.com', 'protonmail.com', 'proton.me'];
+
+    /** Mailboxes a sales pitch should never go to. */
+    private const NOT_FOR_SALES = ['jobs', 'careers', 'career', 'hr', 'recruitment', 'legal', 'privacy', 'dpo', 'abuse', 'noreply', 'no-reply', 'donotreply', 'webmaster', 'postmaster', 'example', 'name', 'email', 'your', 'yourname', 'user', 'test'];
+
+    /** Customer-facing mailboxes, best first. */
+    private const PREFERRED = ['hello', 'sales', 'info', 'contact', 'shop', 'orders', 'order', 'customerservice', 'customercare', 'care', 'support', 'enquiries', 'enquiry'];
+
+    /**
+     * Only addresses that belong to the business: on its own domain, or a
+     * free mailbox (many small shops run on Gmail). Addresses of app makers,
+     * themes and trackers that appear in the page source are dropped, and so
+     * are jobs/legal/no-reply mailboxes.
+     *
+     * @return array<int, string>
+     */
     private function emails(string $html, string $siteUrl): array
     {
-        $html = html_entity_decode(str_ireplace(['[at]', '(at)', ' at '], ['@', '@', '@'], $html));
+        $html = html_entity_decode(str_ireplace(['[at]', '(at)'], ['@', '@'], $html));
         preg_match_all('/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,24}/i', $html, $found);
 
-        $siteDomain = Str::after((string) parse_url($siteUrl, PHP_URL_HOST), 'www.');
+        $siteDomain = $this->baseDomain((string) parse_url($siteUrl, PHP_URL_HOST));
 
         return collect($found[0])
             ->map(fn (string $email) => strtolower(trim($email, '.')))
-            // Image names (logo@2x.png) and platform/tracker addresses aren't the business.
-            ->reject(fn (string $email) => preg_match('/\.(png|jpe?g|gif|webp|svg|css|js)$/', $email)
-                || Str::contains($email, ['sentry', 'wixpress', 'example.', 'domain.com', 'yourdomain', 'email.com', 'shopify.com', 'wordpress', 'godaddy']))
+            ->reject(fn (string $email) => (bool) preg_match('/\.(png|jpe?g|gif|webp|svg|css|js)$/', $email))
+            ->filter(function (string $email) use ($siteDomain) {
+                [$local, $domain] = explode('@', $email, 2);
+
+                if (in_array($local, self::NOT_FOR_SALES, true)) {
+                    return false;
+                }
+
+                return $this->baseDomain($domain) === $siteDomain || in_array($domain, self::FREEMAIL, true);
+            })
             ->unique()
-            // Addresses on the shop's own domain first.
-            ->sortBy(fn (string $email) => str_ends_with($email, '@'.$siteDomain) ? 0 : 1)
+            ->sortBy(function (string $email) {
+                $rank = array_search(Str::before($email, '@'), self::PREFERRED, true);
+
+                return $rank === false ? 99 : $rank;
+            })
             ->take(5)
+            ->values()
+            ->all();
+    }
+
+    /** shop.example.com.ng and www.example.com.ng → example.com.ng */
+    private function baseDomain(string $host): string
+    {
+        $host = strtolower(preg_replace('/^www\./', '', $host));
+        $parts = explode('.', $host);
+        $keep = preg_match('/\.(com|org|net|edu|gov|co)\.[a-z]{2}$/', $host) ? 3 : 2;
+
+        return implode('.', array_slice($parts, -$keep));
+    }
+
+    /**
+     * What the shop actually shows: its headings and product names, so a
+     * pitch can mention something real instead of a generic line.
+     *
+     * @return array<int, string>
+     */
+    private function highlights(string $html): array
+    {
+        $html = (string) preg_replace('~<(script|style|noscript|svg)[^>]*>.*?</\1>~is', ' ', $html);
+        preg_match_all('~<(h1|h2|h3)[^>]*>(.*?)</\1>|<[^>]+class=["\'][^"\']*(?:product[-_]?(?:title|name)|card__heading|woocommerce-loop-product__title)[^"\']*["\'][^>]*>(.*?)</~is', $html, $found, PREG_SET_ORDER);
+
+        return collect($found)
+            ->map(fn (array $match) => trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags(($match[2] ?? '') !== '' ? $match[2] : ($match[3] ?? ''))))))
+            ->filter(fn (string $text) => mb_strlen($text) >= 3 && mb_strlen($text) <= 90)
+            ->reject(fn (string $text) => (bool) preg_match('/^(menu|cart|search|log ?in|sign ?in|account|close|newsletter|subscribe|your cart|shopping cart|quick view)$/i', $text))
+            ->unique(fn (string $text) => strtolower($text))
+            ->take(15)
             ->values()
             ->all();
     }
