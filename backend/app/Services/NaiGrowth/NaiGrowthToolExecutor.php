@@ -101,6 +101,30 @@ class NaiGrowthToolExecutor
         'https://www.naitalk.com/seo-services',
     ];
 
+    /**
+     * The model often drops the greeting or puts the link after the closing
+     * question; fix both so every draft reads the same way.
+     */
+    private function tidyBody(string $body, ?string $recipientName): string
+    {
+        $paragraphs = preg_split("/\n\s*\n/", trim(str_replace("\r\n", "\n", $body))) ?: [];
+        $count = count($paragraphs);
+
+        if ($count >= 2
+            && preg_match('~https?://~', $paragraphs[$count - 1])
+            && ! preg_match('~https?://~', $paragraphs[$count - 2])
+            && str_ends_with(rtrim($paragraphs[$count - 2]), '?')) {
+            [$paragraphs[$count - 2], $paragraphs[$count - 1]] = [$paragraphs[$count - 1], $paragraphs[$count - 2]];
+        }
+
+        if ($paragraphs !== [] && ! preg_match('/^(hi|hello|hey|dear|good (morning|afternoon|evening))\b/i', ltrim($paragraphs[0]))) {
+            $name = trim((string) $recipientName);
+            array_unshift($paragraphs, $name !== '' ? "Hi {$name}," : 'Hello,');
+        }
+
+        return implode("\n\n", $paragraphs);
+    }
+
     private function assertOwnLinksExist(string $body): void
     {
         // Not preceded by "@" or a name character: caleb@naitalk.com is an address, not a link.
@@ -142,6 +166,7 @@ class NaiGrowthToolExecutor
         }
 
         $this->assertOwnLinksExist($body);
+        $body = $this->tidyBody($body, $recipientName);
 
         $earlier = NaiGrowthEmailDraft::query()
             ->where('recipient_email', $recipientEmail)

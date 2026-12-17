@@ -194,7 +194,7 @@ class NaiGrowthService
                             'type' => 'object',
                             'properties' => [
                                 'recipient_email' => ['type' => 'string', 'description' => 'The recipient\'s real email address, e.g. from a lead or client record.'],
-                                'recipient_name' => ['type' => 'string', 'description' => 'The recipient\'s name, for display in the Approval Queue.'],
+                                'recipient_name' => ['type' => 'string', 'description' => 'Who the email greets, e.g. "Ada" or "Glow Shop team". Shown in the Approval Queue; a body without a greeting gets "Hi <this>,".'],
                                 'subject' => ['type' => 'string'],
                                 'body' => ['type' => 'string', 'description' => 'The email body as plain text, starting with the greeting. No sign-off and no signature: the sender\'s name, NAI TALK, phone number and email are added automatically when it is sent.'],
                             ],

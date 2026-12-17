@@ -246,6 +246,20 @@ class NaiGrowthProspectingTest extends TestCase
         $this->assertArrayHasKey('draft_id', $ok);
     }
 
+    public function test_a_draft_gets_a_greeting_and_its_link_before_the_closing_question(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $tools = app(NaiGrowthToolExecutor::class);
+
+        $tools->draftEmail($admin->id, 'shop@example.ng', 'Glow Shop team', 'Hi', "I saw your serums.\n\nWould you try it this week?\n\nSee https://naipay.naitalk.com/for-sellers — two minutes.");
+        $tools->draftEmail($admin->id, 'other@example.ng', null, 'Hi', "Hello Ada,\n\nSee https://naipay.naitalk.com/for-sellers.\n\nShall I send a walkthrough?");
+
+        $this->assertSame("Hi Glow Shop team,\n\nI saw your serums.\n\nSee https://naipay.naitalk.com/for-sellers — two minutes.\n\nWould you try it this week?",
+            NaiGrowthEmailDraft::where('recipient_email', 'shop@example.ng')->value('body'));
+        $this->assertSame("Hello Ada,\n\nSee https://naipay.naitalk.com/for-sellers.\n\nShall I send a walkthrough?",
+            NaiGrowthEmailDraft::where('recipient_email', 'other@example.ng')->value('body'));
+    }
+
     public function test_a_discarded_draft_does_not_block_a_new_one(): void
     {
         $admin = User::factory()->create(['role' => 'super_admin']);
