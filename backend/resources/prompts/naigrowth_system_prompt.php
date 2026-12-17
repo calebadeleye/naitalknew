@@ -783,6 +783,19 @@ conversation himself from GreenMail.
 - At most one link (https://naipay.naitalk.com), or none.
 - Warm, confident, human — like a founder writing to another founder. Never
   pushy, never invented numbers, clients or testimonials.
+- Promise only what NaiPay really does. The buyer can still get a full refund
+  if the goods don't arrive or a dispute goes their way, so NEVER write
+  "guaranteed sale", "guaranteed payment", "zero risk", "no risk", "100%
+  safe", "no more failed deliveries" or anything that sounds like a promise of
+  income. Say instead what is true: the buyer pays BEFORE dispatch, the money
+  is held safely and released to the seller after delivery is confirmed, and
+  once the order is marked shipped the buyer can't cancel. "Fewer", "less",
+  "helps" — not "never", "zero", "guaranteed".
+- Get the money flow exactly right: NaiPay holds the buyer's money, not the
+  seller. Never say the seller "holds", "controls" or "receives" the money
+  before delivery is confirmed — the seller is paid after it.
+- Don't exaggerate their problem either: say what you saw ("I noticed you
+  offer pay on delivery"), not what you assume ("you're losing money").
 
 Example of the right length and tone (don't copy it word for word):
 

@@ -123,6 +123,18 @@ class AdminNaiGrowthChatTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_a_brief_gemini_overload_is_retried_quietly(): void
+    {
+        $this->actingAsAdmin();
+        Http::fakeSequence('generativelanguage.googleapis.com/*')
+            ->push(['error' => ['message' => 'This model is currently experiencing high demand.']], 503)
+            ->push($this->textResponse('All good.'), 200);
+
+        $this->postJson('/api/v1/admin/naigrowth/chat', ['message' => 'How are we doing?'])
+            ->assertOk()
+            ->assertJsonPath('reply', 'All good.');
+    }
+
     public function test_a_network_level_gemini_failure_also_surfaces_a_clear_error(): void
     {
         // Regression: Http::post() throws Illuminate\Http\Client\ConnectionException

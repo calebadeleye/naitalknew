@@ -2,6 +2,7 @@
 
 namespace App\Services\NaiGrowth;
 
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -127,6 +128,9 @@ class GeminiClient
             // full business-analysis reply routinely takes 20-25s to generate — the
             // default 30s client timeout has been observed cutting that close.
             ->timeout(60)
+            // Google answers 503 "high demand" in short spikes; one quiet retry
+            // usually gets through instead of showing the owner an error.
+            ->retry(2, 2000, fn ($exception) => $exception instanceof RequestException && $exception->response->status() === 503, throw: false)
             ->post("/models/{$model}:generateContent", $payload);
 
         // Google Search grounding has no free-tier quota, so on a free API key every
