@@ -51,13 +51,30 @@ class NaiGrowthService
         $facts = $this->contextBuilder->build();
         $systemPrompt = $this->systemPrompt($facts);
 
-        $result = $this->gemini->generateReply(
-            $systemPrompt,
-            $history,
-            $userMessage,
-            $this->toolDeclarations(),
-            fn (string $name, array $args) => $this->dispatchTool($user, $name, $args),
-        );
+        $runTool = fn (string $name, array $args) => $this->dispatchTool($user, $name, $args);
+        $result = $this->gemini->generateReply($systemPrompt, $history, $userMessage, $this->toolDeclarations(), $runTool);
+
+        // The model sometimes writes "drafted and placed in the Approval Queue"
+        // without ever calling draft_email. Hold it to that once; if it still
+        // doesn't, say plainly that nothing was saved.
+        if ($this->claimsDraftsItDidNotMake($result)) {
+            $nudged = $this->gemini->generateReply(
+                $systemPrompt,
+                [...$history, ['role' => 'user', 'content' => $userMessage], ['role' => 'assistant', 'content' => $result['reply']]],
+                'You wrote that emails were drafted, but draft_email was never called, so the Approval Queue has none of them. Call draft_email now for each email you described, then report what was actually drafted.',
+                $this->toolDeclarations(),
+                $runTool,
+            );
+            $result = [
+                'reply' => $nudged['reply'],
+                'actions' => [...$result['actions'], ...$nudged['actions']],
+                'sources' => [...$result['sources'], ...$nudged['sources']],
+            ];
+
+            if ($this->claimsDraftsItDidNotMake($result)) {
+                $result['reply'] = "Note: no email drafts were actually saved this time, whatever the text below says. Ask me again to draft them.\n\n".$result['reply'];
+            }
+        }
 
         $assistantMessage = NaiGrowthMessage::query()->create([
             'user_id' => $user->id,
@@ -77,6 +94,13 @@ class NaiGrowthService
             'sources' => $result['sources'],
             'created_at' => $assistantMessage->created_at,
         ];
+    }
+
+    private function claimsDraftsItDidNotMake(array $result): bool
+    {
+        $drafted = collect($result['actions'])->contains(fn (array $action) => $action['tool'] === 'draft_email' && isset($action['result']['draft_id']));
+
+        return ! $drafted && preg_match('/\b(drafted|drafts? (?:are|is|have been) (?:placed|ready|waiting|queued)|placed .{0,40}(?:approval queue|drafts?))\b/i', $result['reply']) === 1;
     }
 
     /**

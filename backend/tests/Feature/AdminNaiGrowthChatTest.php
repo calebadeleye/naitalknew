@@ -280,6 +280,34 @@ class AdminNaiGrowthChatTest extends TestCase
         $this->assertSame('NONE', $requests[2]['toolConfig']['functionCallingConfig']['mode']);
     }
 
+    public function test_a_reply_that_claims_drafts_it_never_made_is_held_to_it(): void
+    {
+        $this->actingAsAdmin();
+
+        Http::fakeSequence('generativelanguage.googleapis.com/*')
+            ->push($this->textResponse('Both pitches are drafted and placed in your Approval Queue.'))
+            ->push($this->functionCallResponse('draft_email', ['recipient_email' => 'shop@example.ng', 'recipient_name' => 'Glow team', 'subject' => 'Quick idea', 'body' => 'Hi Glow team,\n\nA short note.']))
+            ->push($this->textResponse('Drafted one email to shop@example.ng.'));
+
+        $this->postJson('/api/v1/admin/naigrowth/chat', ['message' => 'Draft pitches for them.'])
+            ->assertOk()
+            ->assertJsonPath('reply', 'Drafted one email to shop@example.ng.');
+
+        $this->assertSame(1, \App\Models\NaiGrowthEmailDraft::query()->where('recipient_email', 'shop@example.ng')->count());
+    }
+
+    public function test_a_reply_that_still_claims_drafts_it_never_made_says_so(): void
+    {
+        $this->actingAsAdmin();
+
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->textResponse('All 3 emails are drafted.'))]);
+
+        $reply = $this->postJson('/api/v1/admin/naigrowth/chat', ['message' => 'Draft pitches.'])->assertOk()->json('reply');
+
+        $this->assertStringStartsWith('Note: no email drafts were actually saved this time', $reply);
+        Http::assertSentCount(2);
+    }
+
     public function test_naigrowth_can_draft_an_email_but_never_sends_it_itself(): void
     {
         $admin = $this->actingAsAdmin();
