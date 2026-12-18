@@ -138,6 +138,12 @@ class WebsiteProspectChecker
 
         $lower = strtolower($html);
         $platforms = $this->matches($lower, self::PLATFORMS);
+
+        // Hosted builders renew certificates themselves; "expires in N days"
+        // there is a routine renewal, not a problem to pitch.
+        if (array_intersect(array_map('strtolower', $platforms), ['wix', 'shopify', 'squarespace', 'webflow']) !== []) {
+            $issues = array_values(array_filter($issues, fn (string $issue) => ! str_starts_with($issue, 'SSL certificate expires in')));
+        }
         $payments = $this->matches(strtolower($html.$contactHtml), self::PAYMENTS);
         $signals = array_values(array_filter(self::SHOP_SIGNALS, fn (string $signal) => str_contains($lower, $signal)));
         $prices = preg_match_all('/(?:₦|&#8358;|NGN|N)\s?\d{1,3}(?:,\d{3})+(?:\.\d{2})?/u', $html);

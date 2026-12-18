@@ -151,6 +151,21 @@ class NaiGrowthProspectingTest extends TestCase
         $this->assertSame(['the site is only a "coming soon" page'], $this->checker()->check('soon.example.ng')['website_issues']);
     }
 
+    public function test_a_wix_or_shopify_certificate_near_renewal_is_not_a_problem(): void
+    {
+        Http::fake([
+            'http://wixshop.example.ng/' => Http::response('', 301, ['Location' => 'https://wixshop.example.ng/']),
+            'https://wixshop.example.ng' => Http::response($this->page('<title>Glow</title><img src="https://static.wixstatic.com/a.png">')),
+            'http://ownshop.example.ng/' => Http::response('', 301, ['Location' => 'https://ownshop.example.ng/']),
+            'https://ownshop.example.ng' => Http::response($this->page('<title>Own</title>')),
+        ]);
+
+        $soon = now()->addDays(10)->timestamp;
+
+        $this->assertSame([], $this->checker($soon)->check('wixshop.example.ng')['website_issues']);
+        $this->assertSame(['SSL certificate expires in 10 day(s)'], $this->checker($soon)->check('ownshop.example.ng')['website_issues']);
+    }
+
     public function test_a_firewall_turning_the_check_away_is_not_called_a_broken_site(): void
     {
         Http::fake(['https://guarded.example.ng' => Http::response('Just a moment...', 403)]);
