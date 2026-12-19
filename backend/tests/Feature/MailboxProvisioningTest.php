@@ -74,6 +74,21 @@ class MailboxProvisioningTest extends TestCase
         $this->assertSame($expectedMaildir, $stored['maildir']);
     }
 
+    public function test_a_failed_mailbox_can_be_tried_again(): void
+    {
+        $fake = $this->fakeIspConfig();
+        $service = $this->provisionedService($fake);
+        $token = $this->clientToken($service);
+
+        $fake->shouldFail('mailUserAdd', new \App\Services\Ispconfig\Exceptions\IspConfigApiException('mail_user_add could not be completed.'));
+        $this->withToken($token)->postJson("/api/v1/client/services/{$service->id}/mailboxes", ['username' => 'info', 'password' => 'a-strong-password'])->assertStatus(202);
+        $this->assertSame('failed', MailboxRecord::query()->sole()->status);
+
+        $this->withToken($token)->postJson("/api/v1/client/services/{$service->id}/mailboxes", ['username' => 'info', 'password' => 'a-strong-password'])->assertStatus(202);
+
+        $this->assertSame('active', MailboxRecord::query()->sole()->status);
+    }
+
     public function test_the_maildir_path_lowercases_the_local_part_and_domain(): void
     {
         $fake = $this->fakeIspConfig();

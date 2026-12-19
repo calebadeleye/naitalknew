@@ -44,6 +44,15 @@ class MailboxController extends Controller
 
         $emailAddress = $payload['username'].'@'.$service->primary_domain;
 
+        // A failed attempt never made a mailbox in ISPConfig — clear it so
+        // the address can simply be tried again.
+        MailboxRecord::query()
+            ->where('hosting_service_id', $service->id)
+            ->where('email_address', $emailAddress)
+            ->where('status', 'failed')
+            ->whereNull('ispconfig_mailbox_id')
+            ->delete();
+
         abort_if(
             MailboxRecord::query()->where('hosting_service_id', $service->id)->where('email_address', $emailAddress)->exists(),
             422,

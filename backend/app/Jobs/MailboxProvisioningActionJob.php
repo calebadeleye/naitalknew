@@ -2,11 +2,13 @@
 
 namespace App\Jobs;
 
+use App\Models\IspConfigServiceMapping;
 use App\Models\MailboxRecord;
 use App\Models\ProvisioningLog;
 use App\Services\Ispconfig\Exceptions\IspConfigApiException;
 use App\Services\Ispconfig\IspConfigClient;
 use App\Services\Ispconfig\MailboxQuota;
+use App\Services\Email\BusinessEmail;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
@@ -53,7 +55,7 @@ class MailboxProvisioningActionJob implements ShouldQueue
 
         try {
             match ($this->action) {
-                'create' => $this->create($client, $sessionId, $mailbox, $ispConfigClientId),
+                'create' => $this->create($client, $sessionId, $mailbox, $ispConfigClientId, $serviceMapping),
                 'update' => $this->update($client, $sessionId, $mailbox, $ispConfigClientId),
                 'suspend' => $this->setReceivingEnabled($client, $sessionId, $mailbox, $ispConfigClientId, false),
                 'resume' => $this->setReceivingEnabled($client, $sessionId, $mailbox, $ispConfigClientId, true),
@@ -67,8 +69,10 @@ class MailboxProvisioningActionJob implements ShouldQueue
         }
     }
 
-    private function create(IspConfigClient $client, string $sessionId, MailboxRecord $mailbox, int $ispConfigClientId): void
+    private function create(IspConfigClient $client, string $sessionId, MailboxRecord $mailbox, int $ispConfigClientId, IspConfigServiceMapping $serviceMapping): void
     {
+        $this->ensureMailDomain($client, $sessionId, $mailbox, $ispConfigClientId, $serviceMapping);
+
         $remoteId = $client->mailUserAdd($sessionId, $ispConfigClientId, [
             'email' => $mailbox->email_address,
             'login' => $mailbox->email_address,
@@ -143,6 +147,44 @@ class MailboxProvisioningActionJob implements ShouldQueue
         $this->log($mailbox, 'delete_mailbox', 'completed', 'Mailbox deleted from ISPConfig.');
 
         SyncHostingUsageSnapshotJob::dispatch($mailbox->hosting_service_id, 'resource_change');
+    }
+
+    /**
+     * ISPConfig refuses a mailbox on a domain it doesn't handle mail for.
+     * Sites imported from ISPConfig (or set up there by hand) often never
+     * had a mail domain — rhm.com.ng's first mailbox failed for exactly this
+     * — so add it, DKIM-signed like every new email domain, before the
+     * mailbox.
+     */
+    private function ensureMailDomain(IspConfigClient $client, string $sessionId, MailboxRecord $mailbox, int $ispConfigClientId, IspConfigServiceMapping $serviceMapping): void
+    {
+        $domain = strtolower((string) substr(strrchr($mailbox->email_address, '@') ?: '', 1));
+
+        if ($domain === '' || $client->mailDomainList($sessionId, ['domain' => $domain]) !== []) {
+            return;
+        }
+
+        $keys = app(BusinessEmail::class)->newDkimKeys();
+        $mailDomainId = $client->mailDomainAdd($sessionId, $ispConfigClientId, [
+            'domain' => $domain,
+            'server_id' => (int) ($mailbox->hostingService?->ispconfig_server_id ?: config('ispconfig.server_id')),
+            'active' => 'y',
+            'dkim' => 'y',
+            'dkim_selector' => config('ispconfig.dkim_selector', 'default'),
+            'dkim_private' => $keys['private'],
+            'dkim_public' => $keys['public'],
+        ]);
+
+        $siteDomain = strtolower((string) preg_replace('/^www\./i', '', (string) $mailbox->hostingService?->primary_domain));
+
+        if ($siteDomain === $domain && ! $serviceMapping->ispconfig_mail_domain_id) {
+            $serviceMapping->forceFill([
+                'ispconfig_mail_domain_id' => (string) $mailDomainId,
+                'metadata_json' => array_merge($serviceMapping->metadata_json ?? [], ['dkim_public' => $keys['public']]),
+            ])->save();
+        }
+
+        $this->log($mailbox, 'create_mail_domain', 'completed', "Set up {$domain} as a mail domain in ISPConfig (it had none) before creating the mailbox.");
     }
 
     private function buildMaildirPath(string $emailAddress): string

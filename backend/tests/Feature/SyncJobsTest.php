@@ -162,6 +162,50 @@ class SyncJobsTest extends TestCase
         $this->assertSame('missing_remote', $shellAccount->fresh()->status);
     }
 
+    public function test_a_mailbox_on_a_domain_with_no_mail_domain_sets_the_mail_domain_up_first(): void
+    {
+        $fake = $this->fakeIspConfig();
+        $service = $this->createProvisionableHostingService();
+        ProvisionHostingServiceJob::dispatch($service->id);
+
+        $client = $this->app->make(IspConfigClient::class);
+        $sessionId = $client->login();
+        $domain = strtolower($service->primary_domain);
+
+        // Like an imported site: a website, but no mail domain in ISPConfig.
+        foreach ($client->mailDomainList($sessionId, ['domain' => $domain]) as $domain) {
+            $client->mailDomainDelete($sessionId, (int) $domain['domain_id']);
+        }
+        $service->ispConfigServiceMappings()->update(['ispconfig_mail_domain_id' => null]);
+        $this->assertSame([], $client->mailDomainList($sessionId, ['domain' => $domain]));
+
+        $mailbox = MailboxRecord::query()->create([
+            'hosting_service_id' => $service->id,
+            'email_address' => 'info@'.$service->primary_domain,
+            'status' => 'provisioning',
+        ]);
+
+        Queue::fake([SyncHostingUsageSnapshotJob::class]);
+        $this->app->make(MailboxProvisioningActionJob::class, [
+            'mailboxRecordId' => $mailbox->id,
+            'action' => 'create',
+            'payload' => ['password' => 'a-strong-password'],
+        ])->handle($client);
+
+        $this->assertSame('active', $mailbox->fresh()->status);
+        $domains = $client->mailDomainList($sessionId, ['domain' => $domain]);
+        $this->assertCount(1, $domains);
+        $this->assertSame('y', $domains[0]['dkim']);
+        $mapping = $service->ispConfigServiceMappings()->first();
+        $this->assertSame((string) $domains[0]['domain_id'], (string) $mapping->ispconfig_mail_domain_id);
+        $this->assertNotEmpty($mapping->metadata_json['dkim_public'] ?? null);
+
+        // A second mailbox doesn't add the domain again.
+        $second = MailboxRecord::query()->create(['hosting_service_id' => $service->id, 'email_address' => 'hello@'.$service->primary_domain, 'status' => 'provisioning']);
+        $this->app->make(MailboxProvisioningActionJob::class, ['mailboxRecordId' => $second->id, 'action' => 'create', 'payload' => ['password' => 'a-strong-password']])->handle($client);
+        $this->assertCount(1, $client->mailDomainList($sessionId, ['domain' => $domain]));
+    }
+
     public function test_creating_a_mailbox_database_or_ftp_account_dispatches_a_usage_snapshot_sync(): void
     {
         $this->fakeIspConfig();
