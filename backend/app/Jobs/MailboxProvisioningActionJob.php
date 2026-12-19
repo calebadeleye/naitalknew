@@ -139,7 +139,11 @@ class MailboxProvisioningActionJob implements ShouldQueue
 
     private function delete(IspConfigClient $client, string $sessionId, MailboxRecord $mailbox): void
     {
-        $client->mailUserDelete($sessionId, (int) $mailbox->ispconfig_mailbox_id);
+        // A failed create never made a mailbox in ISPConfig: there is nothing
+        // to remove there, and asking it to delete mailbox 0 is refused.
+        if ($mailbox->ispconfig_mailbox_id) {
+            $client->mailUserDelete($sessionId, (int) $mailbox->ispconfig_mailbox_id);
+        }
 
         $mailbox->forceFill(['status' => 'deleted', 'last_synced_at' => now()])->save();
         $mailbox->delete();
