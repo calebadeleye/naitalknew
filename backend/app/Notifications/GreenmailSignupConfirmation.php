@@ -8,8 +8,8 @@ use Illuminate\Notifications\Notification;
 
 /**
  * "Please confirm your subscription" for a Green Mail sign-up form on a
- * customer's website. Replies go to the mailbox that owns the list. Sent
- * straight away (not queued).
+ * customer's website, in the list's name and without NAI TALK branding.
+ * Sent straight away (not queued).
  */
 class GreenmailSignupConfirmation extends Notification
 {
@@ -26,15 +26,20 @@ class GreenmailSignupConfirmation extends Notification
         return ['mail'];
     }
 
+    /**
+     * Sent from NAI TALK's mail service (so it works while the owner is
+     * signed out) but in the list's own name and look, with replies going
+     * to the mailbox that owns the list.
+     */
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject("Please confirm your subscription to {$this->listTitle}")
+            ->from((string) config('mail.from.address'), $this->listTitle)
             ->replyTo($this->owner)
-            ->greeting('Almost done!')
-            ->line("Someone — hopefully you — asked to get emails from **{$this->listTitle}** at this address.")
-            ->action('Yes, subscribe me', $this->confirmUrl)
-            ->line("If you didn't ask for this, ignore this email and you won't hear from us. The link works for 7 days.")
-            ->salutation("Sent by Green Mail for {$this->owner}");
+            ->subject("Please confirm your subscription to {$this->listTitle}")
+            ->view(
+                ['html' => 'greenmail.signup-confirmation', 'text' => 'greenmail.signup-confirmation-text'],
+                ['listTitle' => $this->listTitle, 'owner' => $this->owner, 'confirmUrl' => $this->confirmUrl],
+            );
     }
 }

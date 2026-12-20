@@ -88,6 +88,24 @@ class GreenmailSignupFormsTest extends TestCase
         $this->assertStringStartsWith('https://www.example.com/api/v1/greenmail/forms/gmf_', $this->makeForm()['subscribe_url']);
     }
 
+    public function test_the_confirmation_email_is_in_the_lists_name_not_naitalks(): void
+    {
+        config(['mail.from.address' => 'hello@naitalk.com', 'mail.from.name' => 'NAI TALK']);
+        $notification = new GreenmailSignupConfirmation('Redemption Hour Ministry', 'info@church.org', 'https://www.example.com/confirm/abc');
+
+        $mail = $notification->toMail(new AnonymousNotifiable);
+
+        $this->assertSame(['hello@naitalk.com', 'Redemption Hour Ministry'], $mail->from);
+        $this->assertSame([['info@church.org', null]], $mail->replyTo);
+        $this->assertSame('Please confirm your subscription to Redemption Hour Ministry', $mail->subject);
+
+        $html = (string) $mail->render();
+        $this->assertStringContainsString('Redemption Hour Ministry', $html);
+        $this->assertStringContainsString('href="https://www.example.com/confirm/abc"', $html);
+        $this->assertStringNotContainsString('NAI TALK', $html);
+        $this->assertStringNotContainsString('naitalk', strtolower($html));
+    }
+
     public function test_forms_belong_to_their_mailbox(): void
     {
         $form = $this->makeForm();
