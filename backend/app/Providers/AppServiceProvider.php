@@ -114,6 +114,21 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(10)->by('gm-rec-ip|'.$request->ip()),
             Limit::perHour(10)->by('gm-rec-box|'.strtolower((string) ($request->input('email') ?? $request->header('X-Greenmail-Token')))),
         ]);
+        // Sign-up forms: per visitor, and per form overall. A website's own server
+        // (with the form's secret) passes the visitor's address on in "ip".
+        RateLimiter::for('greenmail-subscribe', function ($request) {
+            $key = (string) $request->route('key');
+            $form = \App\Models\Greenmail\GreenmailSignupForm::query()->where('key', $key)->first();
+            $forwarded = $request->input('ip');
+            $visitor = $form?->secretMatches($request->header('X-Greenmail-Form-Secret')) && is_string($forwarded) && filter_var($forwarded, FILTER_VALIDATE_IP)
+                ? 'via-server|'.$forwarded
+                : (string) $request->ip();
+
+            return [
+                Limit::perMinute(5)->by("gm-sub|{$key}|{$visitor}"),
+                Limit::perHour(300)->by("gm-sub-form|{$key}"),
+            ];
+        });
         RateLimiter::for('greenmail-assistant', fn ($request) => Limit::perMinute(15)->by('gm-ai|'.$request->header('X-Greenmail-Token')));
 
         RateLimiter::for('support-ticket', fn ($request) => Limit::perMinute(10)->by($request->user()?->id ?: $request->ip()));

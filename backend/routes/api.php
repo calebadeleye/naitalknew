@@ -129,6 +129,12 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/password/forgot', [GreenmailPasswordResetController::class, 'forgot'])->middleware('throttle:greenmail-recovery');
         Route::post('/password/reset', [GreenmailPasswordResetController::class, 'reset'])->middleware('throttle:greenmail-recovery');
         Route::post('/unsubscribe/{token}', [GreenmailUnsubscribeController::class, 'store'])->middleware('throttle:30,1');
+        // Sign-up forms on customers' own websites (public; docs/greenmail-signup-forms.md).
+        Route::post('/forms/{key}/subscribe', [\App\Http\Controllers\Api\Greenmail\SubscribeController::class, 'subscribe'])->where('key', 'gmf_[a-z0-9]{24}')->middleware('throttle:greenmail-subscribe');
+        Route::get('/forms/{key}/confirm/{token}', [\App\Http\Controllers\Api\Greenmail\SubscribeController::class, 'showConfirm'])->middleware('throttle:30,1');
+        Route::post('/forms/{key}/confirm/{token}', [\App\Http\Controllers\Api\Greenmail\SubscribeController::class, 'confirm'])->middleware('throttle:30,1');
+        Route::get('/forms/{key}/unsubscribe/{token}', [\App\Http\Controllers\Api\Greenmail\SubscribeController::class, 'showUnsubscribe'])->middleware('throttle:30,1');
+        Route::post('/forms/{key}/unsubscribe/{token}', [\App\Http\Controllers\Api\Greenmail\SubscribeController::class, 'unsubscribe'])->middleware('throttle:30,1');
         Route::get('/shared/{token}', GreenmailSharedFileController::class)->middleware('throttle:60,1');
 
         // NAI TALK sign-in: opens only mailboxes the person linked while signed in with the mailbox password.
@@ -162,6 +168,11 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/contact-groups', [GreenmailContactController::class, 'storeGroup']);
             Route::put('/contact-groups/{group}', [GreenmailContactController::class, 'updateGroup']);
             Route::delete('/contact-groups/{group}', [GreenmailContactController::class, 'destroyGroup']);
+            Route::get('/signup-forms', [\App\Http\Controllers\Api\Greenmail\SignupFormController::class, 'index']);
+            Route::post('/signup-forms', [\App\Http\Controllers\Api\Greenmail\SignupFormController::class, 'store'])->middleware('throttle:greenmail-settings');
+            Route::put('/signup-forms/{form}', [\App\Http\Controllers\Api\Greenmail\SignupFormController::class, 'update'])->middleware('throttle:greenmail-settings');
+            Route::post('/signup-forms/{form}/secret', [\App\Http\Controllers\Api\Greenmail\SignupFormController::class, 'rotateSecret'])->middleware('throttle:greenmail-settings');
+            Route::delete('/signup-forms/{form}', [\App\Http\Controllers\Api\Greenmail\SignupFormController::class, 'destroy']);
             Route::post('/assistant', GreenmailAssistantController::class)->middleware('throttle:greenmail-assistant');
             Route::get('/events', [GreenmailCalendarController::class, 'index']);
             Route::post('/events', [GreenmailCalendarController::class, 'store']);

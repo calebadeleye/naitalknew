@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CalendarClock, Loader2, Megaphone, Plus, Send, Trash2, Users } from "lucide-react";
+import { ArrowLeft, CalendarClock, Loader2, Megaphone, Plus, Send, Trash2, UserPlus, Users } from "lucide-react";
 import { gm, type Campaign, type CampaignLimits, type CampaignQuota, type Contact, type ContactGroup } from "./api";
 import { ContactUploadDialog, UploadContactsButton } from "./ContactUpload";
 import type { ContactFile } from "./contactFile";
@@ -10,6 +10,7 @@ import { announceChange, useOnChange } from "./sync";
 import { useTemplates } from "./TemplatesView";
 import { CampaignReportView } from "./CampaignReport";
 import { useHoldReload } from "./appUpdate";
+import { SignupFormsView } from "./SignupFormsView";
 
 const STATUS: Record<Campaign["status"], { label: string; tone: string }> = {
   draft: { label: "Draft", tone: "bg-slate-100 text-slate-700" },
@@ -49,6 +50,7 @@ export function CampaignsView({ token, onSessionError }: { token: string; onSess
   const [buying, setBuying] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [signupForms, setSignupForms] = useState(false);
 
   const load = useCallback(() => {
     gm<{ campaigns: Campaign[]; limits: CampaignLimits; quota: CampaignQuota }>("/campaigns", token)
@@ -79,6 +81,10 @@ export function CampaignsView({ token, onSessionError }: { token: string; onSess
     return <>{buyDialog}<CampaignEditor token={token} draft={draft} limits={limits} quota={quota} onBuy={() => setBuying(true)} onSessionError={onSessionError} onDone={(id) => { setDraft(null); setOpenId(id); }} onCancel={() => setDraft(null)} /></>;
   }
 
+  if (signupForms) {
+    return <SignupFormsView token={token} onSessionError={onSessionError} onBack={() => setSignupForms(false)} />;
+  }
+
   if (openId) {
     return <CampaignDetail token={token} id={openId} onSessionError={onSessionError} onBack={() => setOpenId(null)} onEdit={(campaign) => setDraft({ id: campaign.id, name: campaign.name, subject: campaign.subject, body_html: campaign.body_html ?? "", track: campaign.track, key: Date.now(), allContacts: false, contactIds: [], groupIds: [], pasted: (campaign.recipients ?? []).map((r) => (r.name ? `${r.name} <${r.email}>` : r.email)).join("\n") })} />;
   }
@@ -91,6 +97,9 @@ export function CampaignsView({ token, onSessionError }: { token: string; onSess
             <h1 className="flex items-center gap-2 text-xl font-black text-slate-900 sm:text-2xl"><Megaphone className="h-6 w-6 text-[#1f9d4c]" /> Campaigns</h1>
             <p className="text-sm text-slate-500">Send one email to many people — each gets their own copy, with an unsubscribe link.</p>
           </div>
+          <button type="button" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold text-slate-700 hover:border-[#1f9d4c]" onClick={() => setSignupForms(true)}>
+            <UserPlus className="h-4 w-4" /> Sign-up forms
+          </button>
           <button type="button" className="inline-flex items-center gap-1.5 rounded-lg bg-[#1f9d4c] px-3 py-2 text-sm font-bold text-white" onClick={() => setDraft({ name: "", subject: "", body_html: "<p>Hi {{first_name}},</p><p><br></p>", track: true, key: Date.now(), allContacts: false, contactIds: [], groupIds: [], pasted: "" })}>
             <Plus className="h-4 w-4" /> New campaign
           </button>

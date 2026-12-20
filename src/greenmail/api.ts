@@ -179,6 +179,22 @@ export type Contact = { id: number; name: string | null; email: string; phone: s
 
 export type ContactGroup = { id: number; name: string; contacts_count: number };
 
+/** A sign-up form for one contact group, to put on the mailbox's own website (docs/greenmail-signup-forms.md). */
+export type SignupForm = {
+  id: number;
+  key: string;
+  title: string;
+  group: { id: number; name: string } | null;
+  redirect_url: string | null;
+  allowed_origins: string | null;
+  server_only: boolean;
+  secret: string;
+  subscribe_url: string;
+  subscribed_count: number;
+  pending_count: number;
+  created_at: string | null;
+};
+
 export type Me = { email: string; display_name: string | null; signature_html: string | null; quota: { used_bytes: number; limit_bytes: number } | null; recovery_email?: string | null; recovery_email_verified?: boolean };
 
 export type CalendarEvent = { id: number; title: string; starts_at: string; ends_at: string | null; all_day: boolean; location: string | null; notes: string | null };
