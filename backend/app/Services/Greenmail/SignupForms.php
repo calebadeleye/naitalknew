@@ -129,7 +129,7 @@ class SignupForms
 
     public function url(GreenmailSignupForm $form, string $path = ''): string
     {
-        return rtrim((string) config('app.url'), '/').'/api/v1/greenmail/forms/'.$form->key.($path !== '' ? '/'.$path : '');
+        return rtrim((string) config('greenmail.api_url'), '/').'/api/v1/greenmail/forms/'.$form->key.($path !== '' ? '/'.$path : '');
     }
 
     private function isSubscribed(GreenmailSignupForm $form, GreenmailSignup $signup): bool

@@ -81,6 +81,13 @@ class GreenmailSignupFormsTest extends TestCase
             ->assertStatus(422)->assertJsonValidationErrors('group_id');
     }
 
+    public function test_form_addresses_use_the_greenmail_api_url_when_set(): void
+    {
+        config(['greenmail.api_url' => 'https://www.example.com']);
+
+        $this->assertStringStartsWith('https://www.example.com/api/v1/greenmail/forms/gmf_', $this->makeForm()['subscribe_url']);
+    }
+
     public function test_forms_belong_to_their_mailbox(): void
     {
         $form = $this->makeForm();

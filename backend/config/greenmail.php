@@ -6,6 +6,10 @@
  * the certificate is for mail.naitalk.com, so it isn't verified on loopback.
  */
 return [
+    // Where this API is reached from outside, for links in emails and sign-up
+    // form addresses. Must not redirect: a redirected POST arrives as a GET.
+    'api_url' => rtrim((string) env('GREENMAIL_API_URL', env('APP_URL', 'http://localhost')), '/'),
+
     'public_url' => env('GREENMAIL_PUBLIC_URL', rtrim((string) env('FRONTEND_URL', 'https://www.naitalk.com'), '/').'/greenmail'),
 
     'imap' => [
