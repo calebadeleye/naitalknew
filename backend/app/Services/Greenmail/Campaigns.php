@@ -179,7 +179,7 @@ class Campaigns
 
     public function footer(string $owner, ?string $unsubscribeUrl): string
     {
-        $link = $unsubscribeUrl ? '<a href="'.e($unsubscribeUrl).'" style="color:#6b7280">Unsubscribe</a>' : '<span style="text-decoration:underline">Unsubscribe</span>';
+        $link = '<a href="'.e($unsubscribeUrl ?? $this->testUnsubscribeUrl()).'" style="color:#6b7280">Unsubscribe</a>';
 
         return '<hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0 12px">'
             .'<p style="font-size:12px;color:#6b7280;margin:0">You received this email from '.e($owner).'. '.$link.' if you no longer want these emails.</p>';
@@ -187,6 +187,24 @@ class Campaigns
 
     public function unsubscribeUrl(GreenmailCampaignRecipient $recipient): string
     {
-        return rtrim((string) config('app.url'), '/').'/api/v1/greenmail/unsubscribe/'.$recipient->unsubscribeToken();
+        return self::linkBase().'/api/v1/greenmail/unsubscribe/'.$recipient->unsubscribeToken();
+    }
+
+    /** In a test send: a page explaining what the link does for real readers. */
+    public function testUnsubscribeUrl(): string
+    {
+        return self::linkBase().'/api/v1/greenmail/unsubscribe/'.self::TEST_TOKEN;
+    }
+
+    public const TEST_TOKEN = 'test';
+
+    /**
+     * Where links in emails point. It must be the address that answers
+     * directly (www.naitalk.com), not one that redirects: mail apps'
+     * one-click unsubscribe POSTs to the link and does not follow redirects.
+     */
+    public static function linkBase(): string
+    {
+        return rtrim((string) config('greenmail.api_url'), '/');
     }
 }

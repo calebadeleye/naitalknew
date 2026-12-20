@@ -266,7 +266,7 @@ class GreenmailToolsTest extends TestCase
 
     public function test_campaigns_send_personalised_emails_a_few_a_minute_and_honour_unsubscribes(): void
     {
-        config(['greenmail.campaign_per_minute' => 2]);
+        config(['greenmail.campaign_per_minute' => 2, 'greenmail.api_url' => 'https://www.naitalk.com']);
         $token = $this->token();
         $contact = GreenmailContact::query()->create(['owner_email' => 'caleb@calebadeleye.com', 'email' => 'tolu@example.com', 'name' => 'Tolu Ade']);
 
@@ -283,6 +283,9 @@ class GreenmailToolsTest extends TestCase
 
         $this->withHeader('X-Greenmail-Token', $token)->postJson("/api/v1/greenmail/campaigns/{$campaign['id']}/test")->assertOk();
         $this->assertSame(['caleb@calebadeleye.com'], array_map(fn ($a) => $a->getAddress(), $this->sent[0]['message']->getTo()));
+        // The test copy's Unsubscribe is a real link, to a page saying what it does.
+        $this->assertStringContainsString('href="https://www.naitalk.com/api/v1/greenmail/unsubscribe/test"', $this->sent[0]['message']->getHtmlBody());
+        $this->get('/api/v1/greenmail/unsubscribe/test')->assertOk()->assertSee('This is a test email, so nobody is unsubscribed.');
         $this->sent = [];
 
         $this->withHeader('X-Greenmail-Token', $token)->postJson("/api/v1/greenmail/campaigns/{$campaign['id']}/send")->assertOk()->assertJsonPath('campaign.status', 'sending');
@@ -294,7 +297,9 @@ class GreenmailToolsTest extends TestCase
         $first = $this->sent[0]['message'];
         $this->assertSame('News for Ada', $first->getSubject());
         $this->assertStringContainsString('Hello Ada Obi (ada@example.com)', $first->getHtmlBody());
-        $this->assertStringContainsString('/api/v1/greenmail/unsubscribe/', $first->getHeaders()->get('List-Unsubscribe')->getBodyAsString());
+        // Links go to the address that answers directly: one-click unsubscribe doesn't follow redirects.
+        $this->assertStringContainsString('<https://www.naitalk.com/api/v1/greenmail/unsubscribe/', $first->getHeaders()->get('List-Unsubscribe')->getBodyAsString());
+        $this->assertStringContainsString('href="https://www.naitalk.com/api/v1/greenmail/unsubscribe/', $first->getHtmlBody());
 
         $this->artisan('greenmail:dispatch');
         $this->assertCount(2, $this->sent);

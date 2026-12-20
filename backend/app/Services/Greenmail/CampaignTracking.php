@@ -163,6 +163,6 @@ class CampaignTracking
 
     private function base(): string
     {
-        return rtrim((string) config('app.url'), '/').'/api/v1/greenmail/t';
+        return Campaigns::linkBase().'/api/v1/greenmail/t';
     }
 }

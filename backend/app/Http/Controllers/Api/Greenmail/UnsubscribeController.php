@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Greenmail;
 use App\Http\Controllers\Controller;
 use App\Models\Greenmail\GreenmailCampaignRecipient;
 use App\Models\Greenmail\GreenmailUnsubscribe;
+use App\Services\Greenmail\Campaigns;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -17,6 +18,11 @@ class UnsubscribeController extends Controller
 {
     public function show(string $token): Response
     {
+        if ($token === Campaigns::TEST_TOKEN) {
+            return $this->page('Unsubscribe link', '<p>This is a test email, so nobody is unsubscribed.</p>'
+                .'<p>In the real campaign, each reader gets their own link here. One click on <strong>Unsubscribe</strong> stops them getting your campaigns, and they are skipped automatically next time.</p>');
+        }
+
         $recipient = $this->recipient($token);
 
         if (! $recipient) {
