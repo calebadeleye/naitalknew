@@ -77,6 +77,36 @@ class SignupFormController extends Controller
         return response()->json(['form' => $this->present($form->load('group:id,name'))]);
     }
 
+    /** Everyone who signed up through this form: subscribed, waiting to confirm, or unsubscribed (newest first). */
+    public function subscribers(Request $request, GreenmailSignupForm $form)
+    {
+        abort_unless($form->owner_email === $this->owner($request), 404);
+        $expired = now()->subDays(SignupForms::CONFIRM_DAYS);
+
+        $subscribers = $form->signups()
+            ->where(fn ($query) => $query->whereNotNull('confirmed_at')->orWhereNotNull('token_hash'))
+            ->orderByDesc('confirmed_at')
+            ->orderByDesc('requested_at')
+            ->limit(10000)
+            ->get()
+            ->map(fn ($signup) => [
+                'id' => $signup->id,
+                'email' => $signup->email,
+                'name' => $signup->name,
+                'status' => match (true) {
+                    $signup->unsubscribed_at !== null => 'unsubscribed',
+                    $signup->confirmed_at !== null => 'subscribed',
+                    $signup->requested_at?->lt($expired) ?? true => 'expired',
+                    default => 'pending',
+                },
+                'requested_at' => $signup->requested_at?->toIso8601String(),
+                'confirmed_at' => $signup->confirmed_at?->toIso8601String(),
+                'unsubscribed_at' => $signup->unsubscribed_at?->toIso8601String(),
+            ]);
+
+        return response()->json(['subscribers' => $subscribers]);
+    }
+
     /** A new secret: the old one stops working straight away. */
     public function rotateSecret(Request $request, GreenmailSignupForm $form)
     {

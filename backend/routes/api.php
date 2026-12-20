@@ -171,6 +171,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/signup-forms', [\App\Http\Controllers\Api\Greenmail\SignupFormController::class, 'index']);
             Route::post('/signup-forms', [\App\Http\Controllers\Api\Greenmail\SignupFormController::class, 'store'])->middleware('throttle:greenmail-settings');
             Route::put('/signup-forms/{form}', [\App\Http\Controllers\Api\Greenmail\SignupFormController::class, 'update'])->middleware('throttle:greenmail-settings');
+            Route::get('/signup-forms/{form}/subscribers', [\App\Http\Controllers\Api\Greenmail\SignupFormController::class, 'subscribers']);
             Route::post('/signup-forms/{form}/secret', [\App\Http\Controllers\Api\Greenmail\SignupFormController::class, 'rotateSecret'])->middleware('throttle:greenmail-settings');
             Route::delete('/signup-forms/{form}', [\App\Http\Controllers\Api\Greenmail\SignupFormController::class, 'destroy']);
             Route::post('/assistant', GreenmailAssistantController::class)->middleware('throttle:greenmail-assistant');

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Check, Copy, KeyRound, Loader2, Plus, Trash2, UserPlus } from "lucide-react";
-import { gm, type ContactGroup, type SignupForm } from "./api";
+import { ArrowLeft, Check, Copy, Download, KeyRound, Loader2, Plus, Trash2, UserPlus, Users } from "lucide-react";
+import { gm, type ContactGroup, type SignupForm, type SignupFormSubscriber } from "./api";
 import { useFeedback } from "./feedback";
 
 const input = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#1f9d4c]";
@@ -179,7 +179,7 @@ export function SignupFormsView({ token, onSessionError, onBack }: { token: stri
           </div>
         ) : (
           <ul className="mt-5 grid gap-4">
-            {forms.map((form) => <li key={form.id} className="rounded-xl border border-slate-200 p-4"><FormCard form={form} onUpdate={(changes) => void update(form, changes)} onRotate={() => void rotate(form)} onDelete={() => void remove(form)} /></li>)}
+            {forms.map((form) => <li key={form.id} className="rounded-xl border border-slate-200 p-4"><FormCard token={token} onSessionError={onSessionError} form={form} onUpdate={(changes) => void update(form, changes)} onRotate={() => void rotate(form)} onDelete={() => void remove(form)} /></li>)}
           </ul>
         )}
       </div>
@@ -187,7 +187,7 @@ export function SignupFormsView({ token, onSessionError, onBack }: { token: stri
   );
 }
 
-function FormCard({ form, onUpdate, onRotate, onDelete }: { form: SignupForm; onUpdate: (changes: Partial<SignupForm>) => void; onRotate: () => void; onDelete: () => void }) {
+function FormCard({ token, onSessionError, form, onUpdate, onRotate, onDelete }: { token: string; onSessionError: (error: unknown) => void; form: SignupForm; onUpdate: (changes: Partial<SignupForm>) => void; onRotate: () => void; onDelete: () => void }) {
   const [showSecret, setShowSecret] = useState(false);
 
   return (
@@ -203,6 +203,8 @@ function FormCard({ form, onUpdate, onRotate, onDelete }: { form: SignupForm; on
           <Trash2 className="h-4 w-4" />
         </button>
       </div>
+
+      <SubscriberList token={token} form={form} onSessionError={onSessionError} />
 
       <p className="mt-3 text-xs font-bold uppercase tracking-wide text-slate-500">Paste into your website</p>
       <CodeBox code={htmlSnippet(form)} label="Copy HTML" />
@@ -226,6 +228,93 @@ function FormCard({ form, onUpdate, onRotate, onDelete }: { form: SignupForm; on
         </p>
       </details>
     </>
+  );
+}
+
+const STATUS: Record<SignupFormSubscriber["status"], { label: string; tone: string }> = {
+  subscribed: { label: "Subscribed", tone: "bg-[#e3f4e9] text-[#14632f]" },
+  pending: { label: "Waiting to confirm", tone: "bg-amber-50 text-amber-800" },
+  expired: { label: "Never confirmed", tone: "bg-slate-100 text-slate-600" },
+  unsubscribed: { label: "Unsubscribed", tone: "bg-red-50 text-red-700" },
+};
+
+const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
+
+/** The subscribers as a spreadsheet file (CSV), for keeping or using elsewhere. */
+export function subscribersCsv(subscribers: SignupFormSubscriber[]): string {
+  const cell = (value: string | null) => {
+    const text = value ?? "";
+    // Quote everything; a leading = + - @ could run as a formula in a spreadsheet.
+    return `"${(/^[=+\-@]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
+  };
+  const rows = subscribers.map((s) => [s.email, s.name, STATUS[s.status].label, day(s.confirmed_at ?? s.requested_at), day(s.unsubscribed_at)].map(cell).join(","));
+  return ["Email,Name,Status,Signed up,Unsubscribed", ...rows].join("\r\n");
+}
+
+/** Who signed up through this form, newest first, with a download. */
+function SubscriberList({ token, form, onSessionError }: { token: string; form: SignupForm; onSessionError: (error: unknown) => void }) {
+  const [subscribers, setSubscribers] = useState<SignupFormSubscriber[] | null>(null);
+  const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState<"all" | SignupFormSubscriber["status"]>("all");
+
+  const show = () => {
+    setOpen((v) => !v);
+    if (subscribers) return;
+    gm<{ subscribers: SignupFormSubscriber[] }>(`/signup-forms/${form.id}/subscribers`, token)
+      .then((response) => setSubscribers(response.subscribers))
+      .catch((error) => {
+        onSessionError(error);
+        setSubscribers([]);
+      });
+  };
+
+  const download = () => {
+    if (!subscribers) return;
+    const url = URL.createObjectURL(new Blob([subscribersCsv(subscribers)], { type: "text/csv;charset=utf-8" }));
+    const link = Object.assign(document.createElement("a"), { href: url, download: `${form.title.replace(/[^\w -]+/g, "").trim() || "subscribers"}.csv` });
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const shown = (subscribers ?? []).filter((s) => filter === "all" || s.status === filter);
+
+  return (
+    <div className="mt-3">
+      <button type="button" onClick={show} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:border-[#1f9d4c]">
+        <Users className="h-4 w-4" /> {open ? "Hide subscribers" : `See subscribers (${form.subscribed_count})`}
+      </button>
+      {open && (
+        subscribers === null ? (
+          <Loader2 className="mt-3 h-5 w-5 animate-spin text-slate-400" />
+        ) : subscribers.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-500">No one has signed up yet.</p>
+        ) : (
+          <div className="mt-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Show" className="rounded-lg border border-slate-300 px-2 py-1 text-sm">
+                <option value="all">Everyone ({subscribers.length})</option>
+                {(Object.keys(STATUS) as SignupFormSubscriber["status"][]).map((status) => (
+                  <option key={status} value={status}>{STATUS[status].label} ({subscribers.filter((s) => s.status === status).length})</option>
+                ))}
+              </select>
+              <button type="button" onClick={download} className="inline-flex items-center gap-1 text-sm font-semibold text-[#14632f]"><Download className="h-4 w-4" /> Download CSV</button>
+            </div>
+            <ul className="mt-2 max-h-80 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+              {shown.map((s) => (
+                <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-slate-900">{s.email}</span>
+                    {s.name && <span className="block truncate text-xs text-slate-500">{s.name}</span>}
+                  </span>
+                  <span className="text-xs text-slate-500">{day(s.unsubscribed_at ?? s.confirmed_at ?? s.requested_at)}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATUS[s.status].tone}`}>{STATUS[s.status].label}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      )}
+    </div>
   );
 }
 

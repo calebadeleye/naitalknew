@@ -11,6 +11,7 @@ use App\Models\Greenmail\GreenmailUnsubscribe;
 use App\Notifications\GreenmailSignupConfirmation;
 use App\Services\Greenmail\FakeMailGateway;
 use App\Services\Greenmail\MailGateway;
+use App\Services\Greenmail\SignupForms;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Notification;
@@ -104,6 +105,33 @@ class GreenmailSignupFormsTest extends TestCase
         $this->assertStringContainsString('href="https://www.example.com/confirm/abc"', $html);
         $this->assertStringNotContainsString('NAI TALK', $html);
         $this->assertStringNotContainsString('naitalk', strtolower($html));
+    }
+
+    public function test_the_owner_sees_who_subscribed_who_is_waiting_and_who_left(): void
+    {
+        $form = $this->makeForm();
+        foreach (['ada@example.com' => 'Ada', 'bola@example.com' => null, 'chi@example.com' => 'Chi'] as $email => $name) {
+            $this->postJson("/api/v1/greenmail/forms/{$form['key']}/subscribe", ['email' => $email, 'name' => $name])->assertOk();
+        }
+        $this->post($this->confirmUrl('ada@example.com'))->assertOk();
+        $this->post($this->confirmUrl('chi@example.com'))->assertOk();
+        app(SignupForms::class)->unsubscribe(GreenmailSignup::query()->where('email', 'chi@example.com')->firstOrFail());
+
+        $list = collect($this->gm($this->signIn())->getJson("/api/v1/greenmail/signup-forms/{$form['id']}/subscribers")->assertOk()->json('subscribers'))->keyBy('email');
+
+        $this->assertSame('subscribed', $list['ada@example.com']['status']);
+        $this->assertSame('Ada', $list['ada@example.com']['name']);
+        $this->assertNotNull($list['ada@example.com']['confirmed_at']);
+        $this->assertSame('pending', $list['bola@example.com']['status']);
+        $this->assertSame('unsubscribed', $list['chi@example.com']['status']);
+        $this->assertArrayNotHasKey('ip', $list['ada@example.com']);
+
+        $this->travel(8)->days();
+        $this->assertSame('expired', collect($this->gm($this->signIn())->getJson("/api/v1/greenmail/signup-forms/{$form['id']}/subscribers")->json('subscribers'))->firstWhere('email', 'bola@example.com')['status']);
+
+        $other = $this->signIn('other@example.com', 'other-pass');
+        $this->flushHeaders();
+        $this->gm($other)->getJson("/api/v1/greenmail/signup-forms/{$form['id']}/subscribers")->assertNotFound();
     }
 
     public function test_forms_belong_to_their_mailbox(): void

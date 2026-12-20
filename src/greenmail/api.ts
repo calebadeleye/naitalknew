@@ -179,6 +179,17 @@ export type Contact = { id: number; name: string | null; email: string; phone: s
 
 export type ContactGroup = { id: number; name: string; contacts_count: number };
 
+/** Someone who signed up through a sign-up form. "expired": never confirmed, and the link is too old. */
+export type SignupFormSubscriber = {
+  id: number;
+  email: string;
+  name: string | null;
+  status: "subscribed" | "pending" | "expired" | "unsubscribed";
+  requested_at: string | null;
+  confirmed_at: string | null;
+  unsubscribed_at: string | null;
+};
+
 /** A sign-up form for one contact group, to put on the mailbox's own website (docs/greenmail-signup-forms.md). */
 export type SignupForm = {
   id: number;
