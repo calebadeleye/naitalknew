@@ -83,3 +83,24 @@ describe("subscriber list", () => {
     expect(screen.getByText("Waiting to confirm")).toBeTruthy();
   });
 });
+
+describe("renaming a list", () => {
+  it("saves the new name and shows it", async () => {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      if (init?.method === "PUT") return new Response(JSON.stringify({ form: { ...form, ...JSON.parse(String(init.body)) } }), { status: 200 });
+      return new Response(JSON.stringify(url.includes("/signup-forms") ? { forms: [form] } : { contacts: [], groups: [], total: 0 }), { status: 200 });
+    }));
+
+    render(<SignupFormsView token="gm_test" onSessionError={() => undefined} onBack={() => undefined} />);
+    fireEvent.click(await screen.findByLabelText(`Rename the list ${form.title}`));
+    fireEvent.change(screen.getByLabelText("List name"), { target: { value: "  Redemption Hour Ministries " } });
+    fireEvent.click(screen.getByText("Save"));
+
+    expect(await screen.findByText("Redemption Hour Ministries")).toBeTruthy();
+    const put = calls.find((c) => c.init?.method === "PUT");
+    expect(put?.url).toContain("/signup-forms/3");
+    expect(JSON.parse(String(put?.init?.body))).toEqual({ title: "Redemption Hour Ministries" });
+  });
+});

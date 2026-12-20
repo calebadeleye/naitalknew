@@ -134,6 +134,17 @@ class GreenmailSignupFormsTest extends TestCase
         $this->gm($other)->getJson("/api/v1/greenmail/signup-forms/{$form['id']}/subscribers")->assertNotFound();
     }
 
+    public function test_a_list_can_be_renamed_and_a_blank_name_is_ignored(): void
+    {
+        $form = $this->makeForm();
+        $token = $this->signIn();
+
+        $this->gm($token)->putJson("/api/v1/greenmail/signup-forms/{$form['id']}", ['title' => 'Redemption Hour Ministries'])
+            ->assertOk()->assertJsonPath('form.title', 'Redemption Hour Ministries');
+        $this->gm($token)->putJson("/api/v1/greenmail/signup-forms/{$form['id']}", ['title' => '  '])
+            ->assertOk()->assertJsonPath('form.title', 'Redemption Hour Ministries');
+    }
+
     public function test_forms_belong_to_their_mailbox(): void
     {
         $form = $this->makeForm();

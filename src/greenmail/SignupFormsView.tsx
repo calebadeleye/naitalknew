@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Check, Copy, Download, KeyRound, Loader2, Plus, Trash2, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, Check, Copy, Download, KeyRound, Loader2, Pencil, Plus, Trash2, UserPlus, Users } from "lucide-react";
 import { gm, type ContactGroup, type SignupForm, type SignupFormSubscriber } from "./api";
 import { useFeedback } from "./feedback";
 
@@ -189,12 +189,42 @@ export function SignupFormsView({ token, onSessionError, onBack }: { token: stri
 
 function FormCard({ token, onSessionError, form, onUpdate, onRotate, onDelete }: { token: string; onSessionError: (error: unknown) => void; form: SignupForm; onUpdate: (changes: Partial<SignupForm>) => void; onRotate: () => void; onDelete: () => void }) {
   const [showSecret, setShowSecret] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+
+  const saveName = (event: React.FormEvent) => {
+    event.preventDefault();
+    const title = (renaming ?? "").trim();
+    if (title && title !== form.title) onUpdate({ title });
+    setRenaming(null);
+  };
 
   return (
     <>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="truncate font-bold text-slate-900">{form.title}</p>
+          {renaming === null ? (
+            <p className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate font-bold text-slate-900">{form.title}</span>
+              <button type="button" aria-label={`Rename the list ${form.title}`} title="Rename" onClick={() => setRenaming(form.title)} className="shrink-0 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            </p>
+          ) : (
+            <form onSubmit={saveName} className="flex flex-wrap items-center gap-2">
+              <input
+                autoFocus
+                aria-label="List name"
+                className={`${input} min-w-0 flex-1`}
+                value={renaming}
+                maxLength={120}
+                onChange={(e) => setRenaming(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setRenaming(null)}
+              />
+              <button type="submit" disabled={!renaming.trim()} className="rounded-lg bg-[#1f9d4c] px-3 py-1.5 text-sm font-bold text-white disabled:opacity-60">Save</button>
+              <button type="button" onClick={() => setRenaming(null)} className="rounded-lg px-2 py-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+            </form>
+          )}
+          <p className="text-xs text-slate-500">Subscribers see this name as the sender of the confirmation email.</p>
           <p className="text-xs text-slate-500">
             Into the group “{form.group?.name}” · {form.subscribed_count} subscribed{form.pending_count ? ` · ${form.pending_count} waiting to confirm` : ""}
           </p>
