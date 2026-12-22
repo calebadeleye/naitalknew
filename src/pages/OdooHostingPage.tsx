@@ -13,8 +13,8 @@ import { formatKobo, useServiceOffering } from "../client/ServiceOrderPage";
  */
 
 const SLUG = "odoo-hosting";
-const FALLBACK_PRICE_KOBO = 24000000;
-const MONTHS = 6;
+const FALLBACK_PRICE_KOBO = 12000000;
+const MONTHS = 3;
 
 const INCLUDED: Array<[typeof Server, string, string]> = [
   [Server, "Its own cloud server", "Your Odoo runs on a server sized for your team, not squeezed into shared website hosting."],
@@ -29,15 +29,15 @@ const STEPS: Array<[typeof CreditCard, string, string]> = [
   [CreditCard, "Order and pay", "Pay online by card, bank transfer or wallet. No quote, no waiting for a reply."],
   [Rocket, "We set it up within 24 hours", "We install Odoo on its own server, put it on your own address, secure it and switch on the daily backups."],
   [Users, "Your team starts using it", "We email you and message you in a support ticket as soon as it's ready."],
-  [RefreshCw, "We keep it running", "Backups, updates, monitoring and support for the whole six months."],
+  [RefreshCw, "We keep it running", "Backups, updates, monitoring and support for your whole term."],
 ];
 
 const FAQS = [
   { question: "What is Odoo?", answer: "Odoo is a business system (an ERP) that brings your sales, invoices, stock, accounts, customers and staff into one program, instead of spreadsheets and paper." },
-  { question: "How much does Odoo hosting cost?", answer: "₦40,000 a month, paid for six months at a time (₦240,000). There is no setup fee. VAT is added where it applies." },
+  { question: "How much does Odoo hosting cost?", answer: "₦40,000 a month, with a minimum of three months paid upfront (₦120,000). There is no setup fee. VAT is added where it applies." },
   { question: "How fast is it set up?", answer: "Within 24 hours of your payment. We email you and message you in a support ticket as soon as your Odoo is ready." },
   { question: "How do I pay?", answer: "Order online and pay the invoice by card, bank transfer or your NAI TALK wallet." },
-  { question: "What happens after six months?", answer: "We contact you before the six months are up to renew. You can also leave at any time and ask us for a full copy of your data." },
+  { question: "What happens after the three months?", answer: "We contact you before your three months are up to renew. You can also leave at any time and ask us for a full copy of your data." },
   { question: "Is Odoo free?", answer: "The Community edition of Odoo is free software. Odoo's Enterprise edition is paid and licensed per user by Odoo. Either way, your Odoo needs a server to run on and someone to look after it, which is what we provide." },
   { question: "Can you host my existing Odoo?", answer: "Yes. If you already use Odoo somewhere else, tell us where it is in the notes when you order, and we'll move your database and files to your new server." },
   { question: "Will my data be backed up?", answer: "Yes. Your database and files are backed up daily, and you can ask us for a full copy of your data at any time." },
@@ -106,9 +106,9 @@ export function OdooHostingPage() {
               <span className="text-5xl font-black text-primary">{perMonth}</span>
               <span className="text-sm text-white/55">/ month</span>
             </p>
-            <p className="mt-1 text-sm text-white/60">Billed for {MONTHS} months: <strong className="text-white">{price}</strong> · no setup fee</p>
+            <p className="mt-1 text-sm text-white/60">Minimum {MONTHS} months, paid upfront: <strong className="text-white">{price}</strong> · no setup fee</p>
             <ul className="mt-5 grid gap-2.5">
-              {(offering?.benefits ?? ["Odoo installed on its own cloud server", "Your own secure web address (HTTPS)", "Daily backups of your data", "Updates, security fixes and monitoring", "Support from a real person", "Setup fee waived", "Set up within 24 hours of payment"]).map((item) => (
+              {(offering?.benefits ?? ["Odoo installed on its own cloud server", "Your own secure web address (HTTPS)", "Daily backups of your data", "Updates, security fixes and monitoring", "Support from a real person", "Three months minimum, setup fee waived", "Set up within 24 hours of payment"]).map((item) => (
                 <li key={item} className="flex gap-2.5 text-sm leading-6 text-white/75">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> {item}
                 </li>
@@ -179,7 +179,7 @@ export function OdooHostingPage() {
       <section className="pub-section-dark">
         <div className="mx-auto flex max-w-5xl flex-col items-center gap-5 px-4 py-16 text-center sm:px-6 lg:px-8">
           <h2 className="text-3xl font-black text-white sm:text-4xl">Get Odoo running by tomorrow</h2>
-          <p className="max-w-2xl text-base leading-7 text-white/62">{price} for six months ({perMonth} a month), no setup fee. Order now and it's set up within 24 hours.</p>
+          <p className="max-w-2xl text-base leading-7 text-white/62">{price} for the first three months ({perMonth} a month), no setup fee. Order now and it's set up within 24 hours.</p>
           <button type="button" className="btn-primary justify-center" onClick={() => order("odoo_footer_cta")}>
             Order Odoo hosting <ArrowRight className="h-4 w-4" />
           </button>

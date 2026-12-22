@@ -80,7 +80,7 @@ class ServiceOrderTest extends TestCase
     {
         Notification::fake();
         $this->getJson('/api/v1/public/service-offerings/odoo-hosting')->assertOk()
-            ->assertJsonPath('price_kobo', 24000000)
+            ->assertJsonPath('price_kobo', 12000000)
             ->assertJsonPath('requires_domain', false)
             ->assertJsonPath('setup_promise', 'within 24 hours of your payment');
 
@@ -91,14 +91,14 @@ class ServiceOrderTest extends TestCase
         // No domain needed: it can be ordered with just the terms accepted.
         $created = $this->postJson('/api/v1/client/orders/service', ['offering' => 'odoo-hosting', 'notes' => '8 people', 'terms_accepted' => true])->assertCreated();
         $invoice = Invoice::where('invoice_number', $created->json('invoice.invoice_number'))->firstOrFail();
-        $this->assertSame(24000000, $invoice->subtotal_kobo);
-        $this->assertSame('Odoo Managed Hosting (6 months)', $invoice->line_items[0]['description']);
+        $this->assertSame(12000000, $invoice->subtotal_kobo);
+        $this->assertSame('Odoo Managed Hosting (3 months)', $invoice->line_items[0]['description']);
 
         app(WalletService::class)->credit($client, $invoice->total_kobo, 'wallet_topup');
         $this->postJson("/api/v1/client/invoices/{$invoice->invoice_number}/pay/wallet")->assertOk();
 
         $ticket = SupportTicket::query()->firstOrFail();
-        $this->assertSame('Odoo Managed Hosting (6 months) setup', $ticket->subject);
+        $this->assertSame('Odoo Managed Hosting (3 months) setup', $ticket->subject);
         $this->assertStringContainsString('will be set up within 24 hours of your payment', $ticket->messages()->oldest('id')->firstOrFail()->body ?? '');
     }
 

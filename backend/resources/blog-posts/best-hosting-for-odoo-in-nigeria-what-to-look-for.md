@@ -83,7 +83,7 @@ If you are unsure, start with a modest server and upgrade when you notice slowne
 
 ## How NAI TALK Can Help
 
-We run hosting, domains, business email and website support for Nigerian businesses, and we now offer **Odoo hosting and support**. We set up Odoo on its own cloud server for you, put it on your own web address with a secure padlock, take daily backups, keep it updated, watch it for problems and help your team when they get stuck. It costs **₦40,000 a month, paid for six months at a time (₦240,000), with no setup fee**, and you order and pay online. Once you pay, your Odoo is set up within 24 hours.
+We run hosting, domains, business email and website support for Nigerian businesses, and we now offer **Odoo hosting and support**. We set up Odoo on its own cloud server for you, put it on your own web address with a secure padlock, take daily backups, keep it updated, watch it for problems and help your team when they get stuck. It costs **₦40,000 a month, with a minimum of three months paid upfront (₦120,000) and no setup fee**, and you order and pay online. Once you pay, your Odoo is set up within 24 hours.
 
 If you are still deciding whether Odoo is right for your business, we will tell you honestly, including when a simpler tool would do the job better.
 
@@ -119,7 +119,7 @@ Odoo works in a phone's web browser, and it has mobile apps for many tasks. Staf
 
 ### Can NAI TALK host my Odoo?
 
-Yes. We offer managed Odoo hosting and support for ₦40,000 a month, paid for six months at a time, with no setup fee. You order and pay online, and it is set up within 24 hours of your payment.
+Yes. We offer managed Odoo hosting and support for ₦40,000 a month, with a minimum of three months paid upfront and no setup fee. You order and pay online, and it is set up within 24 hours of your payment.
 
 ## Get Odoo Hosting You Can Rely On
 
