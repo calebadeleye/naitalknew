@@ -60,7 +60,7 @@ class TrackingController extends Controller
         '/admin', '/client', '/domains', '/domain-registration', '/domain-transfer',
         '/domain-renewal', '/domain-pricing', '/web-hosting', '/website-care-plans',
         '/website-design', '/business-email-hosting', '/green-mail', '/ssl-certificate',
-        '/naitalk-call', '/seo-services', '/blog',
+        '/odoo-hosting', '/naitalk-call', '/seo-services', '/blog',
         '/knowledge-base', '/faqs', '/how-to-pay', '/service-status', '/about',
         '/contact', '/portfolio', '/privacy-policy', '/terms-of-service', '/refund-policy',
     ];

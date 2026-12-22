@@ -945,7 +945,7 @@ export const contactPageInfoItems = [
   { icon: Clock, label: "Support Hours", lines: ["Mon – Fri: 8:00 AM – 6:00 PM", "Sat: 9:00 AM – 2:00 PM"] },
 ];
 
-const CONTACT_SERVICE_OPTIONS = ["Business Website", "Domains & Hosting", "Website Care Plan", "Business Email Hosting", "SEO Services", "Something else"];
+const CONTACT_SERVICE_OPTIONS = ["Business Website", "Domains & Hosting", "Website Care Plan", "Business Email Hosting", "SEO Services", "Odoo Hosting", "Something else"];
 
 export function ContactPage() {
   const [formData, setFormData] = useState(() => {

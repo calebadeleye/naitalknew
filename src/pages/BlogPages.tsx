@@ -373,6 +373,12 @@ const POST_CTAS: Record<string, PostCta> = {
     primary: { label: "Order SSL", href: "/ssl-certificate" },
     secondary: { label: "Talk to Us", href: "/contact" },
   },
+  "best-hosting-for-odoo-in-nigeria-what-to-look-for": {
+    title: "Want Odoo hosted and looked after for you?",
+    text: "Odoo on its own cloud server with your own address, daily backups, updates and support, billed monthly in Naira.",
+    primary: { label: "Get an Odoo Quote", href: "/contact?service=Odoo%20Hosting" },
+    secondary: { label: "See Odoo Hosting", href: "/odoo-hosting" },
+  },
   "domain-expired-how-to-get-your-website-and-email-back": {
     title: "Is your domain expired or about to expire?",
     text: "Renew in a few clicks, turn on auto-renewal, or contact us now if it has already lapsed.",

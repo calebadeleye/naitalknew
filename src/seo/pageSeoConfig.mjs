@@ -53,6 +53,10 @@ export const pageSeoConfig = {
     title: "SSL Certificate for Your Website — ₦15,000 | NAI TALK",
     description: "Secure your website with SSL (HTTPS) for ₦15,000 a year. Order it on its own — our team reaches out after you order and sets it up for you.",
   },
+  "/odoo-hosting": {
+    title: "Odoo Hosting and Support in Nigeria | NAI TALK",
+    description: "Odoo on its own cloud server with your own secure address, daily backups, updates, monitoring and support. One monthly price in Naira. Get a quote.",
+  },
   "/naitalk-call": {
     title: "Naitalk Call — Hosted LiveKit Voice Calls for Apps, from $20/month | NAI TALK",
     description: "Add voice calls and live audio rooms to your app with hosted LiveKit. Free to test, then Starter $20, Growth $49 or Business $99 a month, payable in Naira at the CBN official rate.",

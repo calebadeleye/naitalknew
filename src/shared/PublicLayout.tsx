@@ -396,6 +396,7 @@ export const footerColumns: Array<{ title: string; links: Array<{ label: string;
       { label: "Business Email Hosting", href: "/business-email-hosting" },
       { label: "Green Mail", href: "/green-mail" },
       { label: "SSL Certificate", href: "/ssl-certificate" },
+      { label: "Odoo Hosting", href: "/odoo-hosting" },
       { label: "Naitalk Call", href: "/naitalk-call" },
       { label: "NAI TALK Voice", href: "https://voice.naitalk.com", external: true },
       { label: "NaiPay Escrow", href: "https://naipay.naitalk.com", external: true },

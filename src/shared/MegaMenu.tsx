@@ -7,6 +7,7 @@ import {
   Briefcase,
   ChevronDown,
   Code2,
+  Database,
   FileText,
   Globe2,
   Headphones,
@@ -47,6 +48,7 @@ export const MEGA_MENUS: MegaMenuDef[] = [
           { label: "Web Hosting", href: "/web-hosting", description: "Fast, secure hosting for your website", icon: Server },
           { label: "Website Care Plans", href: "/website-care-plans", description: "Hosting + updates, backups and support", icon: Wrench },
           { label: "SSL Certificate", href: "/ssl-certificate", description: "HTTPS and the padlock — ₦15,000/yr", icon: ShieldCheck },
+          { label: "Odoo Hosting", href: "/odoo-hosting", description: "Odoo on its own server, backed up and supported", icon: Database, badge: "New" },
         ],
       },
       {
