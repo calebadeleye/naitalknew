@@ -125,6 +125,8 @@ import {
   whatsappUrl,
 } from "./shared/siteDefaults";
 import { Logo, Navbar, Footer, FloatingWhatsApp, SectionHeader, socialLinks } from "./shared/PublicLayout";
+import { ServiceShowcases } from "./shared/serviceShowcases";
+import { shouldShowChristmas } from "./shared/christmas";
 import { SITE_URL, DEFAULT_OG_IMAGE } from "./seo/pageSeoConfig.mjs";
 import { GreenmailHomeSection } from "./shared/greenmailShowcase";
 import { useJsonLd } from "./seo/useJsonLd";
@@ -1175,6 +1177,7 @@ export function PublicSite() {
         <TrustStrip clientLogos={siteContent.clientLogos} />
         <HostingSection />
         <GreenmailHomeSection clientLogos={siteContent.clientLogos} />
+        <ServiceShowcases />
         <Services />
         <Testimonials reviews={siteContent.reviews} />
         <Portfolio projects={projects} />
@@ -1246,7 +1249,28 @@ function RoutedPage({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<RouteLoadingFallback />}>{children}</Suspense>;
 }
 
+const LazyChristmasEffect = React.lazy(() => import("./shared/ChristmasEffect"));
+
+// Seasonal decorations for the public site only: never over the admin, client
+// portal, webmail or a suspended site's notice, and only from 1 Dec to 6 Jan.
+const NO_DECORATION_PREFIXES = ["/admin", "/client", "/greenmail", "/account-suspended"];
+
 export default function App() {
+  const path = window.location.pathname;
+  const decorate = shouldShowChristmas() && !NO_DECORATION_PREFIXES.some((prefix) => path.startsWith(prefix));
+  return (
+    <>
+      <AppRoutes />
+      {decorate && (
+        <Suspense fallback={null}>
+          <LazyChristmasEffect />
+        </Suspense>
+      )}
+    </>
+  );
+}
+
+function AppRoutes() {
   const path = window.location.pathname;
 
   // Fires once per real browser page load (the public site is a classic MPA —

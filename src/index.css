@@ -2084,3 +2084,27 @@
   user-select: text;
   -webkit-touch-callout: default;
 }
+
+/* Christmas decorations (src/shared/ChristmasEffect.tsx): a string of bulbs along the top. */
+.xmas-lights {
+  background: linear-gradient(rgba(30, 41, 59, 0.9), rgba(30, 41, 59, 0.9)) top / 100% 2px no-repeat;
+}
+
+.xmas-bulb {
+  display: block;
+  width: 7px;
+  height: 11px;
+  margin-top: 2px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: var(--bulb);
+  box-shadow: 0 0 9px 1px var(--bulb);
+}
+
+@keyframes xmas-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.xmas-bulb-twinkle {
+  animation: xmas-twinkle 1.8s ease-in-out infinite;
+}
