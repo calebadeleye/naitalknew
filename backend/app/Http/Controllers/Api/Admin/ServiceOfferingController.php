@@ -62,6 +62,7 @@ class ServiceOfferingController extends Controller
             'is_quote_only' => ['boolean'],
             'is_orderable' => ['boolean'],
             'requires_domain' => ['boolean'],
+            'setup_promise' => ['nullable', 'string', 'max:120'],
             'is_active' => ['boolean'],
             'sort_order' => ['required', 'integer', 'min:0'],
         ]);
@@ -82,6 +83,7 @@ class ServiceOfferingController extends Controller
             'is_quote_only' => $offering->is_quote_only,
             'is_orderable' => $offering->is_orderable,
             'requires_domain' => $offering->requires_domain,
+            'setup_promise' => $offering->setup_promise,
             'is_active' => $offering->is_active,
             'sort_order' => $offering->sort_order,
         ];

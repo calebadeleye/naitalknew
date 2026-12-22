@@ -110,6 +110,7 @@ class CatalogController extends Controller
             'total_kobo' => $withVat['total_kobo'],
             'billing_type' => $offering->billing_type,
             'requires_domain' => $offering->requires_domain,
+            'setup_promise' => $offering->setup_promise,
         ]);
     }
 }

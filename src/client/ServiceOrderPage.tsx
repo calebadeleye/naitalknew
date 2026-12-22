@@ -17,6 +17,8 @@ export type PublicServiceOffering = {
   total_kobo: number;
   billing_type: string;
   requires_domain: boolean;
+  /** How soon it is set up once paid, e.g. "within 24 hours of your payment". */
+  setup_promise?: string | null;
 };
 
 export function useServiceOffering(slug: string | null) {
@@ -107,7 +109,12 @@ export function ServiceOrderPage({
         method: "POST",
         body: JSON.stringify({ offering: offering.slug, domain: domain.trim() || null, notes: notes.trim() || null, terms_accepted: terms }),
       });
-      toast.push({ type: "success", message: "Order placed. Pay the invoice to confirm it — our team will then reach out to set it up." });
+      toast.push({
+        type: "success",
+        message: offering.setup_promise
+          ? `Order placed. Pay the invoice and your ${offering.name} will be set up ${offering.setup_promise}.`
+          : "Order placed. Pay the invoice to confirm it — our team will then reach out to set it up.",
+      });
       navigate(`/client/invoices/${result.invoice.invoice_number}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not place the order.");
@@ -157,7 +164,12 @@ export function ServiceOrderPage({
         </div>
 
         <div className="mt-5 rounded-lg border border-primary/25 bg-primary/[0.06] p-4 text-sm leading-6 text-white/75">
-          <strong className="text-white">What happens next:</strong> pay the invoice, and our team will reach out to you (by email and through a support ticket) to set up your {offering.name.toLowerCase()} on your website.
+          <strong className="text-white">What happens next:</strong>{" "}
+          {offering.setup_promise ? (
+            <>pay the invoice and your {offering.name} will be set up <strong className="text-white">{offering.setup_promise}</strong>. Our team will email you and message you in a support ticket as soon as it's ready.</>
+          ) : (
+            <>pay the invoice, and our team will reach out to you (by email and through a support ticket) to set up your {offering.name.toLowerCase()} on your website.</>
+          )}
         </div>
 
         <TermsAgreement checked={terms} onChange={setTerms} className="mt-5" />

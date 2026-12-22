@@ -76,6 +76,32 @@ class ServiceOrderTest extends TestCase
         $this->assertSame(1, SupportTicket::count());
     }
 
+    public function test_odoo_hosting_is_ordered_online_and_the_setup_ticket_promises_24_hours(): void
+    {
+        Notification::fake();
+        $this->getJson('/api/v1/public/service-offerings/odoo-hosting')->assertOk()
+            ->assertJsonPath('price_kobo', 24000000)
+            ->assertJsonPath('requires_domain', false)
+            ->assertJsonPath('setup_promise', 'within 24 hours of your payment');
+
+        $client = $this->makeClient();
+        User::factory()->create(['role' => 'super_admin']);
+        Sanctum::actingAs($client->user, [], 'sanctum');
+
+        // No domain needed: it can be ordered with just the terms accepted.
+        $created = $this->postJson('/api/v1/client/orders/service', ['offering' => 'odoo-hosting', 'notes' => '8 people', 'terms_accepted' => true])->assertCreated();
+        $invoice = Invoice::where('invoice_number', $created->json('invoice.invoice_number'))->firstOrFail();
+        $this->assertSame(24000000, $invoice->subtotal_kobo);
+        $this->assertSame('Odoo Managed Hosting (6 months)', $invoice->line_items[0]['description']);
+
+        app(WalletService::class)->credit($client, $invoice->total_kobo, 'wallet_topup');
+        $this->postJson("/api/v1/client/invoices/{$invoice->invoice_number}/pay/wallet")->assertOk();
+
+        $ticket = SupportTicket::query()->firstOrFail();
+        $this->assertSame('Odoo Managed Hosting (6 months) setup', $ticket->subject);
+        $this->assertStringContainsString('will be set up within 24 hours of your payment', $ticket->messages()->oldest('id')->firstOrFail()->body ?? '');
+    }
+
     public function test_an_offering_not_sold_online_cannot_be_ordered(): void
     {
         ServiceOffering::query()->create(['name' => 'Website build', 'slug' => 'build', 'category' => 'web_development', 'short_description' => 'x', 'price_kobo' => 100, 'billing_type' => 'one_time', 'is_active' => true, 'sort_order' => 1]);

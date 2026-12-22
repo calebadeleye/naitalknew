@@ -3,11 +3,19 @@ import { CHRISTMAS_OFF_KEY } from "./christmas";
 
 /*
  * The Christmas look for the public site: a string of twinkling lights along
- * the very top, gently falling snow, and a small button so any visitor can
- * switch it off (remembered in this browser). It never takes clicks, stops
- * animating for visitors who ask their device for reduced motion, and pauses
- * while the tab is hidden. Mounted only in season (see christmas.ts).
+ * the very top, a short fall of snow when the visitor lands (it stops by
+ * itself after a few seconds, once per visit), and a small button so any
+ * visitor can switch it all off (remembered in this browser) or bring the snow
+ * back. It never takes clicks, stays still for visitors who ask their device
+ * for reduced motion, and pauses while the tab is hidden. Mounted only in
+ * season (see christmas.ts).
  */
+
+/** How long the snow falls at full strength, in milliseconds. */
+const SNOW_DURATION_MS = 12000;
+/** The snow then fades out over this long. */
+const SNOW_FADE_MS = 2500;
+const SNOW_SEEN_KEY = "naitalk-christmas-snow-seen";
 
 const BULB_COLOURS = ["#ef4444", "#fbbf24", "#22c55e", "#38bdf8", "#e879f9"];
 
@@ -30,7 +38,23 @@ function writeOff(off: boolean) {
 
 type Flake = { x: number; y: number; r: number; speed: number; drift: number; phase: number };
 
-function Snow() {
+function snowAlreadyShown(): boolean {
+  try {
+    return window.sessionStorage.getItem(SNOW_SEEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markSnowShown() {
+  try {
+    window.sessionStorage.setItem(SNOW_SEEN_KEY, "1");
+  } catch {
+    // Without storage the snow may fall again on the next page; that is harmless.
+  }
+}
+
+const Snow: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -43,6 +67,9 @@ function Snow() {
     let flakes: Flake[] = [];
     let frame = 0;
     let running = true;
+    let spawning = true;
+    let startedAt: number | null = null;
+    let fadeTimer = 0;
 
     const makeFlake = (spread: boolean): Flake => ({
       x: Math.random() * width,
@@ -57,18 +84,32 @@ function Snow() {
       width = canvas.width = window.innerWidth;
       height = canvas.height = window.innerHeight;
       // Fewer flakes on small screens keeps phones smooth.
+      if (!spawning) return;
       const count = Math.min(90, Math.round(width / 16));
       flakes = Array.from({ length: count }, () => makeFlake(true));
     };
 
     const draw = (time: number) => {
       if (!running) return;
+      startedAt ??= time;
+      // After a few seconds the snow thins out: it fades away over a couple of seconds, then is gone.
+      if (spawning && time - startedAt > SNOW_DURATION_MS) {
+        spawning = false;
+        canvas.style.transition = `opacity ${SNOW_FADE_MS}ms ease-out`;
+        canvas.style.opacity = "0";
+        fadeTimer = window.setTimeout(onDone, SNOW_FADE_MS + 100);
+      }
       ctx.clearRect(0, 0, width, height);
       ctx.fillStyle = "rgba(255,255,255,0.85)";
-      for (const flake of flakes) {
+      for (let index = flakes.length - 1; index >= 0; index -= 1) {
+        const flake = flakes[index];
         flake.y += flake.speed;
         flake.x += Math.sin(time / 1500 + flake.phase) * flake.drift * 0.5;
-        if (flake.y > height + 10) Object.assign(flake, makeFlake(false), { x: Math.random() * width });
+        if (flake.y > height + 10) {
+          if (spawning) Object.assign(flake, makeFlake(false), { x: Math.random() * width });
+          else flakes.splice(index, 1);
+          continue;
+        }
         ctx.beginPath();
         ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
         ctx.fill();
@@ -92,14 +133,16 @@ function Snow() {
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       running = false;
+      window.clearTimeout(fadeTimer);
       window.cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", onVisibility);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[55] h-full w-full" />;
-}
+};
 
 function Lights({ animate }: { animate: boolean }) {
   return (
@@ -118,6 +161,12 @@ function Lights({ animate }: { animate: boolean }) {
 export default function ChristmasEffect() {
   const [off, setOff] = useState(readOff);
   const [reduced, setReduced] = useState(false);
+  // 0 = no snow; each new number starts a fresh fall. It falls on the first page of a visit only.
+  const [snowRun, setSnowRun] = useState(() => (snowAlreadyShown() ? 0 : 1));
+
+  useEffect(() => {
+    if (snowRun > 0) markSnowShown();
+  }, [snowRun]);
 
   useEffect(() => {
     const query = window.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -129,16 +178,17 @@ export default function ChristmasEffect() {
   }, []);
 
   const toggle = () => {
-    setOff((current) => {
-      writeOff(!current);
-      return !current;
-    });
+    const turningOff = !off;
+    writeOff(turningOff);
+    setOff(turningOff);
+    // Turning the decorations back on lets it snow again for a few seconds.
+    setSnowRun((run) => (turningOff ? 0 : run + 1));
   };
 
   return (
     <>
       {!off && <Lights animate={!reduced} />}
-      {!off && !reduced && <Snow />}
+      {!off && !reduced && snowRun > 0 && <Snow key={snowRun} onDone={() => setSnowRun(0)} />}
       <button
         type="button"
         onClick={toggle}

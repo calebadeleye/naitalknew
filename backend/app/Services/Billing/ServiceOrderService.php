@@ -142,6 +142,7 @@ class ServiceOrderService
                     'priority' => 'high',
                     'message' => "{$name}".($domain ? " for {$domain}" : '')." — paid (invoice {$invoice->invoice_number})."
                         .($notes ? "\n\nNotes from the order: {$notes}" : '')
+                        .($offering?->setup_promise ? "\n\nYour {$name} will be set up {$offering->setup_promise}." : '')
                         ."\n\nThis ticket was opened automatically. The NAI TALK team will reach out here and by email to set it up with you.",
                 ]);
 

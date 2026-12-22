@@ -55,7 +55,7 @@ export const pageSeoConfig = {
   },
   "/odoo-hosting": {
     title: "Odoo Hosting and Support in Nigeria | NAI TALK",
-    description: "Odoo on its own cloud server with your own secure address, daily backups, updates, monitoring and support. One monthly price in Naira. Get a quote.",
+    description: "Odoo on its own cloud server with your own secure address, daily backups, updates, monitoring and support. ₦40,000 a month, set up within 24 hours.",
   },
   "/naitalk-call": {
     title: "Naitalk Call — Hosted LiveKit Voice Calls for Apps, from $20/month | NAI TALK",

@@ -1,17 +1,20 @@
 import React, { useMemo } from "react";
-import { ArrowRight, CheckCircle2, DatabaseBackup, Eye, Headphones, LifeBuoy, LockKeyhole, MessageSquare, RefreshCw, Rocket, Server, Users } from "lucide-react";
+import { ArrowRight, CheckCircle2, CreditCard, DatabaseBackup, Eye, Headphones, LifeBuoy, LockKeyhole, RefreshCw, Rocket, Server, Users } from "lucide-react";
 import { PublicPage, PublicBreadcrumbs, FaqAccordionGroup } from "../shared/marketingWidgets";
 import { useJsonLd } from "../seo/useJsonLd";
 import { trackCtaClick } from "../lib/analytics";
+import { startServiceOrder } from "../routing/pendingOrder";
+import { formatKobo, useServiceOffering } from "../client/ServiceOrderPage";
 
 /*
- * Public page for Odoo hosting and support. Odoo is quoted per customer (the
- * server size depends on how many people use it and which apps they switch
- * on), so there is no online order button: every call to action goes to the
- * contact form with the service pre-selected.
+ * Public page for Odoo hosting and support: one fixed price (the live service
+ * offering), ordered and paid online. Ordering signs in / up first, then the
+ * client pays the invoice and the setup follows within 24 hours.
  */
 
-const QUOTE_HREF = "/contact?service=Odoo%20Hosting";
+const SLUG = "odoo-hosting";
+const FALLBACK_PRICE_KOBO = 24000000;
+const MONTHS = 6;
 
 const INCLUDED: Array<[typeof Server, string, string]> = [
   [Server, "Its own cloud server", "Your Odoo runs on a server sized for your team, not squeezed into shared website hosting."],
@@ -22,26 +25,36 @@ const INCLUDED: Array<[typeof Server, string, string]> = [
   [LifeBuoy, "Support when you're stuck", "Ask us when something doesn't work or your team needs help. You reach a person, not a ticket maze."],
 ];
 
-const STEPS: Array<[typeof MessageSquare, string, string]> = [
-  [MessageSquare, "Tell us about your business", "How many people will use Odoo, and which parts you need, such as sales, invoicing, stock or accounts."],
-  [Server, "We recommend a setup and quote you", "You get a clear monthly price in Naira for the server size that fits, with no surprises."],
-  [Rocket, "We set it up", "We install Odoo, put it on your own address, secure it and switch on the daily backups."],
-  [Users, "Your team starts using it", "We stay on hand to help with updates, questions and growth."],
+const STEPS: Array<[typeof CreditCard, string, string]> = [
+  [CreditCard, "Order and pay", "Pay online by card, bank transfer or wallet. No quote, no waiting for a reply."],
+  [Rocket, "We set it up within 24 hours", "We install Odoo on its own server, put it on your own address, secure it and switch on the daily backups."],
+  [Users, "Your team starts using it", "We email you and message you in a support ticket as soon as it's ready."],
+  [RefreshCw, "We keep it running", "Backups, updates, monitoring and support for the whole six months."],
 ];
 
 const FAQS = [
   { question: "What is Odoo?", answer: "Odoo is a business system (an ERP) that brings your sales, invoices, stock, accounts, customers and staff into one program, instead of spreadsheets and paper." },
-  { question: "How much does Odoo hosting cost?", answer: "It depends on how many people use Odoo and which apps you switch on, because that decides the size of server you need. Tell us about your business and we'll send a clear quote in Naira." },
+  { question: "How much does Odoo hosting cost?", answer: "₦40,000 a month, paid for six months at a time (₦240,000). There is no setup fee. VAT is added where it applies." },
+  { question: "How fast is it set up?", answer: "Within 24 hours of your payment. We email you and message you in a support ticket as soon as your Odoo is ready." },
+  { question: "How do I pay?", answer: "Order online and pay the invoice by card, bank transfer or your NAI TALK wallet." },
+  { question: "What happens after six months?", answer: "We contact you before the six months are up to renew. You can also leave at any time and ask us for a full copy of your data." },
   { question: "Is Odoo free?", answer: "The Community edition of Odoo is free software. Odoo's Enterprise edition is paid and licensed per user by Odoo. Either way, your Odoo needs a server to run on and someone to look after it, which is what we provide." },
-  { question: "Can you host my existing Odoo?", answer: "Yes. If you already use Odoo somewhere else, we can move your database and files to a server of ours. Tell us where it is now and we'll explain what the move involves." },
+  { question: "Can you host my existing Odoo?", answer: "Yes. If you already use Odoo somewhere else, tell us where it is in the notes when you order, and we'll move your database and files to your new server." },
   { question: "Will my data be backed up?", answer: "Yes. Your database and files are backed up daily, and you can ask us for a full copy of your data at any time." },
   { question: "Do I need to be technical?", answer: "No. We handle the server, security and updates. Your team just opens Odoo in a web browser." },
-  { question: "Can you help my staff learn Odoo?", answer: "We support you with hosting, setup and fixing problems. If you need help with the way Odoo is configured for your business, tell us what you need and we'll say honestly whether we can help." },
   { question: "Is Odoo right for my business?", answer: "Maybe, maybe not. If a simpler tool would serve you better, we'll tell you." },
 ];
 
 export function OdooHostingPage() {
-  const quote = (section: string) => trackCtaClick({ button_text: "Get an Odoo quote", page_section: section, destination_url: QUOTE_HREF });
+  const { offering } = useServiceOffering(SLUG);
+  const priceKobo = offering?.price_kobo ?? FALLBACK_PRICE_KOBO;
+  const price = formatKobo(priceKobo);
+  const perMonth = formatKobo(Math.round(priceKobo / MONTHS));
+
+  const order = (section: string) => {
+    trackCtaClick({ button_text: "Order Odoo hosting", page_section: section, destination_url: `/client/order/service?offering=${SLUG}` });
+    startServiceOrder(SLUG);
+  };
 
   const jsonLd = useMemo(
     () => ({
@@ -49,12 +62,13 @@ export function OdooHostingPage() {
       "@type": "Service",
       name: "Odoo Hosting and Support",
       serviceType: "Managed Odoo hosting",
-      description: "Odoo set up on its own cloud server with your own secure address, daily backups, updates, monitoring and support, billed in Naira.",
+      description: "Odoo set up on its own cloud server with your own secure address, daily backups, updates, monitoring and support, set up within 24 hours of payment.",
       provider: { "@type": "Organization", name: "NAI TALK" },
       areaServed: "NG",
       url: "https://www.naitalk.com/odoo-hosting",
+      offers: { "@type": "Offer", price: String(priceKobo / 100), priceCurrency: "NGN", availability: "https://schema.org/InStock", url: "https://www.naitalk.com/odoo-hosting" },
     }),
-    [],
+    [priceKobo],
   );
   const faqJsonLd = useMemo(
     () => ({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: FAQS.map((f) => ({ "@type": "Question", name: f.question, acceptedAnswer: { "@type": "Answer", text: f.answer } })) }),
@@ -73,12 +87,12 @@ export function OdooHostingPage() {
             <span className="eyebrow">Odoo Hosting &amp; Support</span>
             <h1 className="mt-5 text-4xl font-black leading-[1.08] text-white sm:text-5xl">Run your business on Odoo. We keep it running.</h1>
             <p className="mt-5 max-w-xl text-lg leading-8 text-white/65">
-              Odoo puts your sales, invoices, stock and accounts in one place. We host it on its own cloud server, back it up every day, keep it updated and help your team when they need it, for <strong className="text-white">one monthly price in Naira</strong>.
+              Odoo puts your sales, invoices, stock and accounts in one place. We host it on its own cloud server, back it up every day, keep it updated and help your team when they need it, for <strong className="text-white">{perMonth} a month</strong>. <strong className="text-white">Order online and it's set up within 24 hours.</strong>
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <a href={QUOTE_HREF} className="btn-primary justify-center" onClick={() => quote("odoo_hero")}>
-                Get an Odoo quote <ArrowRight className="h-4 w-4" />
-              </a>
+              <button type="button" className="btn-primary justify-center" onClick={() => order("odoo_hero")}>
+                Order now — {price} <ArrowRight className="h-4 w-4" />
+              </button>
               <a href="/blog/best-hosting-for-odoo-in-nigeria-what-to-look-for" className="btn-outline justify-center">Read the hosting guide</a>
             </div>
           </div>
@@ -87,23 +101,28 @@ export function OdooHostingPage() {
             <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 px-3 py-2 font-mono text-sm text-white/80">
               <LockKeyhole className="h-4 w-4 text-primary" /> https://<span className="text-white">erp.yourbusiness.com</span>
             </div>
-            <p className="mt-6 text-sm font-bold uppercase tracking-wide text-white/50">What you get</p>
-            <ul className="mt-4 grid gap-2.5">
-              {["Odoo on its own cloud server", "Your own secure web address", "Daily backups of your data", "Updates, security and monitoring", "Support from a real person", "Billed monthly in Naira"].map((item) => (
+            <p className="mt-6 text-sm font-bold uppercase tracking-wide text-white/50">Odoo Managed Hosting</p>
+            <p className="mt-1 flex items-baseline gap-2">
+              <span className="text-5xl font-black text-primary">{perMonth}</span>
+              <span className="text-sm text-white/55">/ month</span>
+            </p>
+            <p className="mt-1 text-sm text-white/60">Billed for {MONTHS} months: <strong className="text-white">{price}</strong> · no setup fee</p>
+            <ul className="mt-5 grid gap-2.5">
+              {(offering?.benefits ?? ["Odoo installed on its own cloud server", "Your own secure web address (HTTPS)", "Daily backups of your data", "Updates, security fixes and monitoring", "Support from a real person", "Setup fee waived", "Set up within 24 hours of payment"]).map((item) => (
                 <li key={item} className="flex gap-2.5 text-sm leading-6 text-white/75">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> {item}
                 </li>
               ))}
             </ul>
-            <a href={QUOTE_HREF} className="btn-primary mt-7 w-full justify-center" onClick={() => quote("odoo_price_card")}>
-              Ask for a quote <ArrowRight className="h-4 w-4" />
-            </a>
-            <p className="mt-3 text-center text-xs text-white/45">The price depends on the size of your team. VAT added where it applies.</p>
+            <button type="button" className="btn-primary mt-7 w-full justify-center" onClick={() => order("odoo_price_card")}>
+              Order now <ArrowRight className="h-4 w-4" />
+            </button>
+            <p className="mt-3 text-center text-xs text-white/45">Pay by card, bank transfer or wallet. VAT added where it applies.</p>
           </div>
         </div>
       </section>
 
-      <section className="pub-section-tint-dark border-y border-white/8">
+      <section id="included" className="pub-section-tint-dark scroll-mt-24 border-y border-white/8">
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
             <span className="eyebrow">What's included</span>
@@ -140,7 +159,7 @@ export function OdooHostingPage() {
             ))}
           </ol>
           <p className="mx-auto mt-8 max-w-2xl text-center text-sm leading-7 text-white/60">
-            <Headphones className="mr-1 inline h-4 w-4 text-primary" /> Already using Odoo somewhere else? We can move it to us. Tell us where it is now.
+            <Headphones className="mr-1 inline h-4 w-4 text-primary" /> Already using Odoo somewhere else? Say so in the notes when you order and we'll move it for you.
           </p>
         </div>
       </section>
@@ -159,11 +178,11 @@ export function OdooHostingPage() {
 
       <section className="pub-section-dark">
         <div className="mx-auto flex max-w-5xl flex-col items-center gap-5 px-4 py-16 text-center sm:px-6 lg:px-8">
-          <h2 className="text-3xl font-black text-white sm:text-4xl">Tell us about your business</h2>
-          <p className="max-w-2xl text-base leading-7 text-white/62">How many people will use Odoo, and what do you want it to do? We'll recommend a setup and send you a price in Naira.</p>
-          <a href={QUOTE_HREF} className="btn-primary justify-center" onClick={() => quote("odoo_footer_cta")}>
-            Get an Odoo quote <ArrowRight className="h-4 w-4" />
-          </a>
+          <h2 className="text-3xl font-black text-white sm:text-4xl">Get Odoo running by tomorrow</h2>
+          <p className="max-w-2xl text-base leading-7 text-white/62">{price} for six months ({perMonth} a month), no setup fee. Order now and it's set up within 24 hours.</p>
+          <button type="button" className="btn-primary justify-center" onClick={() => order("odoo_footer_cta")}>
+            Order Odoo hosting <ArrowRight className="h-4 w-4" />
+          </button>
         </div>
       </section>
     </PublicPage>

@@ -20,6 +20,7 @@ class ServiceOffering extends Model
         'is_quote_only',
         'is_orderable',
         'requires_domain',
+        'setup_promise',
         'is_active',
         'sort_order',
     ];

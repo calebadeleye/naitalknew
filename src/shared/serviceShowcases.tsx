@@ -16,6 +16,7 @@ import {
   PhoneCall,
   Receipt,
   RefreshCw,
+  Rocket,
   Search,
   ShieldCheck,
   Store,
@@ -270,15 +271,15 @@ const SHOWCASES: Showcase[] = [
     chip: "Odoo",
     eyebrow: "Odoo hosting & support",
     title: "Run your whole business on Odoo. We keep it running.",
-    text: "Sales, invoices, stock and accounts in one place, on its own cloud server with your own secure address, billed monthly in Naira.",
+    text: "Sales, invoices, stock and accounts in one place, on its own cloud server with your own secure address. ₦40,000 a month, with no setup fee.",
     highlights: [
       [Database, "Odoo on its own cloud server"],
       [DatabaseBackup, "Daily backups of your data"],
       [RefreshCw, "Updates, security fixes and monitoring"],
-      [Headphones, "Support from a real person"],
+      [Rocket, "Order online and it is set up within 24 hours"],
     ],
-    cta: { label: "Get an Odoo quote", href: "/contact?service=Odoo%20Hosting" },
-    secondary: { label: "See Odoo hosting", href: "/odoo-hosting" },
+    cta: { label: "Order Odoo hosting", href: "/odoo-hosting" },
+    secondary: { label: "See what is included", href: "/odoo-hosting#included" },
     theme: ODOO,
     visual: (
       <Panel theme={ODOO}>

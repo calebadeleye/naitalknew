@@ -7,7 +7,7 @@ use App\Models\BlogPost;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** The Odoo hosting article: published once with its SEO fields, FAQs and links to the Odoo page and quote form. */
+/** The Odoo hosting article: published once with its SEO fields, FAQs, the price and a link to the Odoo page. */
 class OdooBlogPostTest extends TestCase
 {
     use RefreshDatabase;
@@ -35,12 +35,13 @@ class OdooBlogPostTest extends TestCase
         $this->getJson('/api/v1/public/blog/'.$slug)->assertOk()->assertJsonPath('data.slug', $slug);
     }
 
-    public function test_the_article_links_to_the_odoo_page_and_quote_form_and_uses_only_markdown_the_blog_renders(): void
+    public function test_the_article_links_to_the_odoo_page_states_the_price_and_uses_only_markdown_the_blog_renders(): void
     {
         $content = file_get_contents(resource_path('blog-posts/'.SeedOdooBlogPost::SLUG.'.md'));
 
         $this->assertStringContainsString('](/odoo-hosting)', $content);
-        $this->assertStringContainsString('](/contact?service=Odoo%20Hosting)', $content);
+        $this->assertStringContainsString('24 hours', $content);
+        $this->assertStringContainsString('₦40,000', $content);
         // The blog renders no tables, code or italics.
         $this->assertDoesNotMatchRegularExpression('/^\|.*\|$/m', $content);
         $this->assertStringNotContainsString('```', $content);

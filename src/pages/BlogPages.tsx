@@ -375,9 +375,9 @@ const POST_CTAS: Record<string, PostCta> = {
   },
   "best-hosting-for-odoo-in-nigeria-what-to-look-for": {
     title: "Want Odoo hosted and looked after for you?",
-    text: "Odoo on its own cloud server with your own address, daily backups, updates and support, billed monthly in Naira.",
-    primary: { label: "Get an Odoo Quote", href: "/contact?service=Odoo%20Hosting" },
-    secondary: { label: "See Odoo Hosting", href: "/odoo-hosting" },
+    text: "Odoo on its own cloud server with your own address, daily backups, updates and support. ₦40,000 a month, set up within 24 hours.",
+    primary: { label: "Order Odoo Hosting", href: "/odoo-hosting" },
+    secondary: { label: "Talk to Us", href: "/contact?service=Odoo%20Hosting" },
   },
   "domain-expired-how-to-get-your-website-and-email-back": {
     title: "Is your domain expired or about to expire?",
