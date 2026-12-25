@@ -67,7 +67,8 @@
 {{ $salutation }}
 @else
 @lang('Regards,')<br>
-The NAI TALK Team
+Caleb Adeleye<br>
+CEO, Naitalk
 @endif
 
 </td>
