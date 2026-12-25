@@ -41,7 +41,7 @@ class NoServiceFollowUp extends Notification
             ->line("**[Website design]({$site}/website-design):** we design and build your website, then keep it running for you.")
             ->line('Not sure what you need? Reply to this email or call/WhatsApp us on **0708 705 7654**, and we’ll recommend the right setup for your business, free of charge.')
             ->action('Sign in to your account', "{$site}/client/login")
-            ->salutation("Thank you,  \nThe NAI TALK team  \ninfo@naitalk.com · 0708 705 7654 · www.naitalk.com");
+            ->salutation("Thank you,  \nCaleb Adeleye  \nCEO, Naitalk  \ninfo@naitalk.com · 0708 705 7654 · www.naitalk.com");
     }
 
     /** "Hello Theodore," when the first name looks like a real name, otherwise just "Hello,". */

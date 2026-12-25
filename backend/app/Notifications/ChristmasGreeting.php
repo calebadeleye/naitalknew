@@ -36,7 +36,7 @@ class ChristmasGreeting extends Notification
             ->line("![Merry Christmas from NAI TALK]({$image})")
             ->line('Thank you for trusting us with your website, email and domains this year. It is a joy to work with you.')
             ->line('We wish you and your loved ones a joyful Christmas and a new year full of good things.')
-            ->salutation("With love,  \nThe NAI TALK team  \ninfo@naitalk.com · 0708 705 7654 · www.naitalk.com");
+            ->salutation("With love,  \nCaleb Adeleye  \nCEO, Naitalk  \ninfo@naitalk.com · 0708 705 7654 · www.naitalk.com");
 
         $file = base_path('../public/'.self::IMAGE_PATH);
         if (is_file($file)) {

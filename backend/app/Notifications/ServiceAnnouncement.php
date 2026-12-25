@@ -40,6 +40,6 @@ class ServiceAnnouncement extends Notification
             $mail->line(str_replace('{name}', $this->name, $line));
         }
 
-        return $mail->salutation('Thank you for trusting NAI TALK.  '."\n".'— The NAI TALK Team');
+        return $mail->salutation('Thank you for trusting NAI TALK.  '."\n".'— Caleb Adeleye, CEO, Naitalk');
     }
 }
