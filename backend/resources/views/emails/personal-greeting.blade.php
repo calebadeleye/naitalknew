@@ -5,7 +5,8 @@
 @foreach ($lines as $line)
 <p>{{ $line }}</p>
 @endforeach
-<p><img src="{{ $image }}" alt="{{ $imageAlt }}" width="420" style="width:100%;max-width:420px;height:auto;border:0;"></p>
+@php $src = (isset($message) && ! empty($imagePath) && is_file($imagePath)) ? $message->embed($imagePath) : $image; @endphp
+<p><img src="{{ $src }}" alt="{{ $imageAlt }}" width="420" style="width:100%;max-width:420px;height:auto;border:0;"></p>
 <p>{{ $closing }}<br>
 Caleb Adeleye<br>
 CEO, Naitalk<br>

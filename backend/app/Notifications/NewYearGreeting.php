@@ -37,14 +37,10 @@ class NewYearGreeting extends Notification
                     'We wish you a 2027 full of growth, good health and great business. We are here whenever you need us, so just reply to this email or call or WhatsApp us on 0708 705 7654.',
                 ],
                 'image' => $image,
+                'imagePath' => base_path('../public/'.self::IMAGE_PATH),
                 'imageAlt' => 'Happy New Year from NAI TALK',
                 'closing' => 'Happy New Year,',
             ]);
-
-        $file = base_path('../public/'.self::IMAGE_PATH);
-        if (is_file($file)) {
-            $mail->attach($file, ['as' => 'Happy-New-Year-from-NAI-TALK.jpg', 'mime' => 'image/jpeg']);
-        }
 
         return $mail;
     }
