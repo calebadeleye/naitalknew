@@ -27,13 +27,19 @@ class NewYearGreeting extends Notification
         $image = 'https://www.naitalk.com/'.self::IMAGE_PATH;
 
         $mail = (new MailMessage)
+            ->from('hello@naitalk.com', 'Caleb Adeleye')
             ->subject('Happy New Year from NAI TALK')
-            ->replyTo('info@naitalk.com', 'NAI TALK')
-            ->greeting(NoServiceFollowUp::greetingFor($this->name))
-            ->line("![Happy New Year from NAI TALK]({$image})")
-            ->line('Happy New Year! Thank you for trusting us with your website, email and domains in 2026. We don’t take it for granted.')
-            ->line('We wish you a 2027 full of growth, good health and great business. We are here whenever you need us, so just reply to this email or call or WhatsApp us on 0708 705 7654.')
-            ->salutation("Happy New Year,  \nCaleb Adeleye  \nCEO, Naitalk  \ninfo@naitalk.com · 0708 705 7654 · www.naitalk.com");
+            ->replyTo('info@naitalk.com', 'Caleb Adeleye')
+            ->view(['emails.personal-greeting', 'emails.personal-greeting-text'], [
+                'greeting' => NoServiceFollowUp::greetingFor($this->name),
+                'lines' => [
+                    'Happy New Year! Thank you for trusting us with your website, email and domains in 2026. We don’t take it for granted.',
+                    'We wish you a 2027 full of growth, good health and great business. We are here whenever you need us, so just reply to this email or call or WhatsApp us on 0708 705 7654.',
+                ],
+                'image' => $image,
+                'imageAlt' => 'Happy New Year from NAI TALK',
+                'closing' => 'Happy New Year,',
+            ]);
 
         $file = base_path('../public/'.self::IMAGE_PATH);
         if (is_file($file)) {
