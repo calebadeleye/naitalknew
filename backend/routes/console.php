@@ -106,3 +106,10 @@ Schedule::job(new SyncSpaceshipTldPricesJob('scheduled'))
             default => false,
         };
     });
+
+// New Year card to clients at 00:00 on 1 January 2027, Lagos time (sent once; see the command's marker).
+Schedule::command('clients:new-year-greeting --send --except=5 --except=14')
+    ->dailyAt('00:00')
+    ->timezone('Africa/Lagos')
+    ->when(fn () => now('Africa/Lagos')->format('Y-m-d') === '2027-01-01')
+    ->withoutOverlapping(30);
