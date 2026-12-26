@@ -209,11 +209,12 @@ class PaymentMethodsTest extends TestCase
             && $r['notify_url'] === 'https://www.naitalk.test/api/v1/payments/naipay/notify'
             && $r['return_url'] === 'https://www.naitalk.test/api/v1/payments/naipay/return?reference='.$reference);
 
-        // Clicking again reuses the open NaiPay order
-        $this->assertSame($reference, $this->withToken($token)->postJson("/api/v1/client/invoices/{$invoice}/pay/naipay")->json('reference'));
+        // Clicking again (from the domains page) reuses the open NaiPay order and remembers that page
+        $this->assertSame($reference, $this->withToken($token)->postJson("/api/v1/client/invoices/{$invoice}/pay/naipay", ['return_path' => '/client/domains'])->json('reference'));
+        $this->withToken($token)->postJson("/api/v1/client/invoices/{$invoice}/pay/naipay", ['return_path' => 'https://evil.test/x'])->assertStatus(422);
 
         // Back before the transfer arrived: still pending, not failed
-        $this->get('/api/v1/payments/naipay/return?reference='.$reference)->assertRedirect('https://www.naitalk.test/client/orders?payment=pending&invoice='.$invoice);
+        $this->get('/api/v1/payments/naipay/return?reference='.$reference)->assertRedirect('https://www.naitalk.test/client/domains?payment=pending&invoice='.$invoice);
         $this->assertSame('pending', Payment::where('reference', $reference)->value('status'));
         $this->assertNotSame('paid', Invoice::where('invoice_number', $invoice)->value('status'));
 
@@ -221,6 +222,8 @@ class PaymentMethodsTest extends TestCase
         $status = 'released';
         $this->postJson('/api/v1/payments/naipay/notify', ['reference' => $reference])->assertOk();
         $this->assertSame('paid', Invoice::where('invoice_number', $invoice)->value('status'));
+        // NaiPay then sends them back: to the page they paid from
+        $this->get('/api/v1/payments/naipay/return?reference='.$reference)->assertRedirect('https://www.naitalk.test/client/domains?payment=success&invoice='.$invoice);
         $this->assertSame('paid', Payment::where('reference', $reference)->value('status'));
     }
 

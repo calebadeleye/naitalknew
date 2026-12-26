@@ -4620,10 +4620,10 @@ export function ClientPortal() {
   }, [route, clientToken]);
 
   useEffect(() => {
-    if (route !== "orders") return;
-
     const paymentStatus = search.get("payment");
     const invoiceParam = search.get("invoice");
+    // Back from paying: on Orders, or on the page the client paid from (NaiPay brings them back there).
+    if (route !== "orders" && !paymentStatus) return;
 
     if (paymentStatus === "success") {
       toast.push({ type: "success", message: `Payment confirmed for invoice ${invoiceParam || ""}. Provisioning will begin shortly.` });
@@ -4664,7 +4664,7 @@ export function ClientPortal() {
     }
 
     if (paymentStatus || invoiceParam) {
-      navigate("/client/orders");
+      navigate(route === "orders" ? "/client/orders" : window.location.pathname);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route]);
@@ -5048,7 +5048,8 @@ export function ClientPortal() {
       const data = await laravelApi<{ authorization_url?: string; link?: string; redirect_url?: string }>(
         `/api/v1/client/invoices/${invoiceNumber}/pay/${gateway}`,
         clientToken,
-        { method: "POST" },
+        // NaiPay brings the client back to this page once the transfer has arrived.
+        gateway === "naipay" ? { method: "POST", body: JSON.stringify({ return_path: window.location.pathname }) } : { method: "POST" },
       );
       const redirectUrl = data.authorization_url || data.link || data.redirect_url;
       if (!redirectUrl) throw new Error("Could not start payment.");

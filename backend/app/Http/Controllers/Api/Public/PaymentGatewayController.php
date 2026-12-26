@@ -158,6 +158,8 @@ class PaymentGatewayController extends Controller
         if ($result['state'] === 'pending') {
             return;
         }
+        // Keep what we asked NaiPay for (incl. the page to return to): settling replaces the stored payload.
+        $result['raw'] = ['charge' => (array) data_get($payment->gateway_payload, 'charge', [])] + $result['raw'];
         $this->settle($payment->reference, fn () => $result, $reconciler, $wallet, $savedCards, 'naipay');
     }
 
@@ -317,6 +319,8 @@ class PaymentGatewayController extends Controller
             return redirect()->away($frontendUrl.'/greenmail?'.http_build_query(['domain' => $domain, 'credits' => $status]));
         }
 
-        return redirect()->away($frontendUrl.'/client/orders?payment='.$status.'&invoice='.$payment->invoice->invoice_number);
+        $path = data_get($payment->gateway_payload, 'charge.return_path') ?: '/client/orders'; // NaiPay: the page they paid from
+
+        return redirect()->away($frontendUrl.$path.'?payment='.$status.'&invoice='.$payment->invoice->invoice_number);
     }
 }

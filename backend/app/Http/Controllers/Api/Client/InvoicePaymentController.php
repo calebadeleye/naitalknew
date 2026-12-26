@@ -150,12 +150,16 @@ class InvoicePaymentController extends Controller
     {
         $this->authorizeInvoice($request, $invoice);
         $this->ensureAvailable('naipay');
+        // Where in the client area to bring them back to once paid (only client-area paths).
+        $returnPath = $request->validate(['return_path' => ['nullable', 'string', 'max:200', 'regex:#^/client(/[A-Za-z0-9_\-]+)*/?$#']])['return_path'] ?? null;
 
         $open = Payment::query()
             ->where('invoice_id', $invoice->id)->where('gateway', 'naipay')->where('status', 'pending')
             ->where('amount_kobo', $invoice->payableKobo())->where('created_at', '>', now()->subDays(2))
             ->latest('id')->first();
         if ($url = data_get($open?->gateway_payload, 'charge.pay_url')) {
+            $open->forceFill(['gateway_payload' => array_replace_recursive((array) $open->gateway_payload, ['charge' => ['return_path' => $returnPath]])])->save();
+
             return response()->json(['redirect_url' => $url, 'reference' => $open->reference]);
         }
 
@@ -169,7 +173,7 @@ class InvoicePaymentController extends Controller
         }
 
         $this->createPendingPayment($invoice, 'naipay', $reference, [
-            'currency' => 'NGN', 'amount_minor' => $invoice->payableKobo(), 'pay_url' => $order['pay_url'], 'total_kobo' => $order['total_kobo'],
+            'currency' => 'NGN', 'amount_minor' => $invoice->payableKobo(), 'pay_url' => $order['pay_url'], 'total_kobo' => $order['total_kobo'], 'return_path' => $returnPath,
         ]);
 
         return response()->json(['redirect_url' => $order['pay_url'], 'reference' => $reference]);
