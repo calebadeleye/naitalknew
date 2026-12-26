@@ -13,7 +13,10 @@ use App\Services\Clients\ClientActivityLogger;
 use App\Services\Sso\Ntfy;
 use App\Services\Sso\SsoAudit;
 use App\Services\Sso\Totp;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -144,14 +147,20 @@ class AuthController extends Controller
         $resetUrl = null;
 
         if ($user) {
-            $token = Str::random(64);
-            DB::table('password_reset_tokens')->updateOrInsert(
-                ['email' => $user->email],
-                [
-                    'token' => Hash::make($token),
-                    'created_at' => now(),
-                ]
-            );
+            // A repeat request within the hour re-sends the same link, so every
+            // reset email the person has (Gmail threads them) still works.
+            $token = $this->unexpiredResetToken($user->email);
+
+            if ($token === null) {
+                $token = Str::random(64);
+                DB::table('password_reset_tokens')->updateOrInsert(
+                    ['email' => $user->email],
+                    [
+                        'token' => Crypt::encryptString($token),
+                        'created_at' => now(),
+                    ]
+                );
+            }
 
             $isAdmin = in_array($user->role, ['super_admin', 'admin_staff'], true);
             $resetPath = $isAdmin
@@ -179,17 +188,15 @@ class AuthController extends Controller
 
         $reset = DB::table('password_reset_tokens')->where('email', $payload['email'])->first();
 
-        if (! $reset || ! Hash::check($payload['token'], $reset->token)) {
-            throw ValidationException::withMessages([
-                'email' => ['The reset token is invalid or has expired.'],
-            ]);
+        $invalid = ['email' => ['This reset link is invalid or has expired. Use the link in your newest reset email, or request a new one.']];
+
+        if (! $reset || ! $this->resetTokenMatches($payload['token'], $reset->token)) {
+            throw ValidationException::withMessages($invalid);
         }
 
-        if ($reset->created_at && now()->diffInMinutes($reset->created_at) > 60) {
+        if ($this->resetTokenExpired($reset->created_at)) {
             DB::table('password_reset_tokens')->where('email', $payload['email'])->delete();
-            throw ValidationException::withMessages([
-                'email' => ['The reset token is invalid or has expired.'],
-            ]);
+            throw ValidationException::withMessages($invalid);
         }
 
         User::query()
@@ -201,6 +208,38 @@ class AuthController extends Controller
         DB::table('password_reset_tokens')->where('email', $payload['email'])->delete();
 
         return response()->json(['message' => 'Password reset successfully. You can now sign in.']);
+    }
+
+    private const RESET_TOKEN_MINUTES = 60;
+
+    private function unexpiredResetToken(string $email): ?string
+    {
+        $reset = DB::table('password_reset_tokens')->where('email', $email)->first();
+
+        if (! $reset || $this->resetTokenExpired($reset->created_at)) {
+            return null;
+        }
+
+        try {
+            return Crypt::decryptString($reset->token);
+        } catch (DecryptException) {
+            return null; // an older hashed row: issue a fresh token
+        }
+    }
+
+    private function resetTokenMatches(string $token, string $stored): bool
+    {
+        try {
+            return hash_equals(Crypt::decryptString($stored), $token);
+        } catch (DecryptException) {
+            return Hash::check($token, $stored); // rows saved before tokens were encrypted
+        }
+    }
+
+    private function resetTokenExpired(mixed $createdAt): bool
+    {
+        return ! $createdAt
+            || Carbon::parse($createdAt)->addMinutes(self::RESET_TOKEN_MINUTES)->isPast();
     }
 
     public function logout(Request $request)
