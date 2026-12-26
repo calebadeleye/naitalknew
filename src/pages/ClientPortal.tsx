@@ -4654,6 +4654,8 @@ export function ClientPortal() {
     } else if (paymentStatus === "failed") {
       toast.push({ type: "error", message: "Payment verification failed. Please try again or contact support." });
       trackEvent("payment_failed", { transaction_id: invoiceParam || undefined, error_category: "gateway_failed" });
+    } else if (paymentStatus === "pending") {
+      toast.push({ type: "info", message: `Waiting for your transfer for invoice ${invoiceParam || ""}. NaiPay confirms it as soon as it arrives, usually within minutes, and we'll email you.` });
     } else if (paymentStatus === "cancelled") {
       toast.push({ type: "info", message: `Payment cancelled — invoice ${invoiceParam || ""} is still unpaid. You can pay it any time.` });
     } else if (paymentStatus === "not_found") {

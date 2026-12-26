@@ -54,6 +54,13 @@ return [
         'webhook_hash' => env('FLUTTERWAVE_WEBHOOK_SECRET_HASH'),
     ],
 
+    // NaiPay shop API (direct pay). The key is set in the admin under Payment methods.
+    'naipay' => [
+        'api_key' => env('NAIPAY_API_KEY'),
+        // Must be on naitalk.com (NaiPay only calls back the shop's own site) and must not redirect.
+        'callback_url' => env('NAIPAY_CALLBACK_URL', env('GREENMAIL_API_URL', env('APP_URL', 'http://localhost'))),
+    ],
+
     'bank_transfer' => [
         'bank_name' => env('BANK_TRANSFER_BANK_NAME', 'Zenith Bank'),
         'account_name' => env('BANK_TRANSFER_ACCOUNT_NAME', 'NAI TALK'),

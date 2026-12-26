@@ -167,7 +167,11 @@ class ClientAndServiceLifecycleTest extends TestCase
 
         $call = collect($fake->calls)->last(fn ($call) => $call['method'] === 'sitesWebDomainUpdate');
         $this->assertNotNull($call, 'sitesWebDomainUpdate was never called.');
-        $this->assertSame('n', $call['params']['active'] ?? null);
+        // The site stays on but redirects to the "account suspended" page (see 4fffc46), so visitors never
+        // see Apache's default page or another client's site.
+        $this->assertSame('y', $call['params']['active'] ?? null);
+        $this->assertSame('R', $call['params']['redirect_type'] ?? null);
+        $this->assertNotEmpty($call['params']['redirect_path'] ?? null);
 
         $service->refresh();
         $this->assertSame('deactivated', $service->status);

@@ -279,6 +279,8 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/payments/stripe/callback', [PaymentGatewayController::class, 'stripeCallback']);
     Route::post('/payments/stripe/webhook', [PaymentGatewayController::class, 'stripeWebhook']);
     Route::get('/payments/paypal/callback', [PaymentGatewayController::class, 'paypalCallback']);
+    Route::get('/payments/naipay/return', [PaymentGatewayController::class, 'naipayReturn']);
+    Route::post('/payments/naipay/notify', [PaymentGatewayController::class, 'naipayNotify'])->middleware('throttle:120,1');
 
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('/auth/me', [AuthController::class, 'me']);
@@ -335,6 +337,7 @@ Route::prefix('v1')->group(function (): void {
                 Route::post('/invoices/{invoice:invoice_number}/pay/flutterwave', [InvoicePaymentController::class, 'flutterwave']);
                 Route::post('/invoices/{invoice:invoice_number}/pay/stripe', [InvoicePaymentController::class, 'stripe']);
                 Route::post('/invoices/{invoice:invoice_number}/pay/paypal', [InvoicePaymentController::class, 'paypal']);
+                Route::post('/invoices/{invoice:invoice_number}/pay/naipay', [InvoicePaymentController::class, 'naipay']);
                 Route::post('/invoices/{invoice:invoice_number}/pay/bank-transfer', [InvoicePaymentController::class, 'bankTransfer']);
                 Route::post('/invoices/{invoice:invoice_number}/pay/bank-transfer/proof', [InvoicePaymentController::class, 'uploadBankTransferProof'])->middleware('throttle:hosting-resource-create');
                 Route::post('/invoices/{invoice:invoice_number}/pay/wallet', [WalletPaymentController::class, 'pay']);

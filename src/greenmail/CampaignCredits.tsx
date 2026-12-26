@@ -48,15 +48,18 @@ export function QuotaMeter({ quota, onBuy }: { quota: CampaignQuota; onBuy: () =
   );
 }
 
-/** Pick a pack and pay by card; the payment page brings you back to Campaigns. */
-export function BuyEmailsDialog({ token, quota, onClose, onSessionError }: { token: string; quota: CampaignQuota; onClose: () => void; onSessionError: (error: unknown) => void }) {
+/** Pick a pack and pay by card or NaiPay; the payment page brings you back to Campaigns. */
+export function BuyEmailsDialog({ token, quota, payWith = [], onClose, onSessionError }: { token: string; quota: CampaignQuota; payWith?: string[]; onClose: () => void; onSessionError: (error: unknown) => void }) {
   const { toast } = useFeedback();
   const [busy, setBusy] = useState<number | null>(null);
+  const card = payWith.find((g) => g !== "naipay");
+  const hasNaipay = payWith.includes("naipay");
+  const [method, setMethod] = useState<"card" | "naipay">(card || !hasNaipay ? "card" : "naipay");
 
   const buy = async (emails: number) => {
     setBusy(emails);
     try {
-      const { url } = await gm<{ url: string }>("/campaigns/credits/checkout", token, { method: "POST", body: JSON.stringify({ emails }) });
+      const { url } = await gm<{ url: string }>("/campaigns/credits/checkout", token, { method: "POST", body: JSON.stringify({ emails, ...(method === "naipay" ? { gateway: "naipay" } : card ? { gateway: card } : {}) }) });
       window.location.assign(url);
     } catch (error) {
       onSessionError(error);
@@ -77,6 +80,22 @@ export function BuyEmailsDialog({ token, quota, onClose, onSessionError }: { tok
             <X className="h-5 w-5" />
           </button>
         </div>
+        {card && hasNaipay && (
+          <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="radiogroup" aria-label="Pay with">
+            {(["card", "naipay"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={method === m}
+                onClick={() => setMethod(m)}
+                className={`rounded-lg px-3 py-1.5 text-sm font-bold ${method === m ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}
+              >
+                {m === "card" ? "Card" : "NaiPay (bank transfer)"}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="mt-4 grid gap-2">
           {quota.packs.map((pack, index) => (
             <button
@@ -97,7 +116,11 @@ export function BuyEmailsDialog({ token, quota, onClose, onSessionError }: { tok
             </button>
           ))}
         </div>
-        <p className="mt-3 text-xs text-slate-500">You'll pay by card on a secure payment page, then come straight back here. Paused campaigns carry on by themselves.</p>
+        <p className="mt-3 text-xs text-slate-500">
+          {method === "naipay"
+            ? "You'll pay by bank transfer on NaiPay (a small NaiPay fee is added). Your emails are added as soon as the transfer arrives. Paused campaigns carry on by themselves."
+            : "You'll pay by card on a secure payment page, then come straight back here. Paused campaigns carry on by themselves."}
+        </p>
       </div>
     </div>
   );

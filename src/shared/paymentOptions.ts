@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { laravelApi } from "./api";
 
-export type PaymentGatewayId = "paystack" | "flutterwave" | "stripe" | "paypal";
+export type PaymentGatewayId = "paystack" | "flutterwave" | "stripe" | "paypal" | "naipay";
 export type PaymentMethodId = PaymentGatewayId | "bank_transfer";
 
 export type PaymentOption = { method: PaymentMethodId; label: string; currency: string };
 
-const GATEWAYS: PaymentGatewayId[] = ["paystack", "flutterwave", "stripe", "paypal"];
+const GATEWAYS: PaymentGatewayId[] = ["paystack", "flutterwave", "stripe", "paypal", "naipay"];
 
 export const isGateway = (method: PaymentMethodId): method is PaymentGatewayId => (GATEWAYS as string[]).includes(method);
 

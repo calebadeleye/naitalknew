@@ -15,6 +15,7 @@ use App\Models\ProvisioningLog;
 use App\Models\SupportTicket;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
 {
@@ -28,7 +29,9 @@ class DatabaseSeeder extends Seeder
                 'role' => 'super_admin',
                 'account_status' => 'active',
                 'email_verified_at' => now(),
-                'password' => '@3487Iverson',
+                // No real password in the code: tests and local use "password"; anywhere else set
+                // SEED_ADMIN_PASSWORD, or the account gets a random one (sign in with NAI TALK / reset it).
+                'password' => env('SEED_ADMIN_PASSWORD') ?: (app()->environment('local', 'testing') ? 'password' : Str::random(40)),
             ]
         );
 

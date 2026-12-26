@@ -173,6 +173,74 @@ class PaymentMethodsTest extends TestCase
         $this->assertSame('paid', Invoice::where('invoice_number', $invoice)->value('status'));
     }
 
+    private function enableNaipay(): void
+    {
+        config(['services.naipay.callback_url' => 'https://www.naitalk.test']);
+        $this->withToken($this->adminToken())->putJson('/api/v1/admin/settings/payment-methods/naipay', [
+            'enabled' => true, 'values' => ['api_key' => 'nps_test_key_1234'],
+        ])->assertOk();
+    }
+
+    /** NaiPay's shop API, answering with the order in the given state. */
+    private function fakeNaipay(string &$status, int $amount = 10_750_000): void
+    {
+        Http::fake(function ($request) use (&$status, $amount) {
+            if ($request->method() === 'POST' && str_ends_with($request->url(), '/api/shop/v1/orders')) {
+                return Http::response(['reference' => $request['reference'], 'status' => 'pending_payment', 'service' => 'direct', 'amount' => $request['amount'], 'total' => $request['amount'] + 100000, 'pay_url' => 'https://naipay.naitalk.com/pay/tok123'], 201);
+            }
+
+            return Http::response(['status' => $status, 'service' => 'direct', 'amount' => $amount]);
+        });
+    }
+
+    public function test_naipay_is_direct_pay_and_the_invoice_waits_for_the_transfer(): void
+    {
+        $this->enableNaipay();
+        $status = 'pending_payment';
+        $this->fakeNaipay($status);
+        ['token' => $token, 'invoice' => $invoice] = $this->unpaidInvoice('naipay-pays@example.test');
+        $this->assertContains('naipay', collect($this->withToken($token)->getJson('/api/v1/client/payment-options')->json('methods'))->pluck('method')->all());
+
+        $start = $this->withToken($token)->postJson("/api/v1/client/invoices/{$invoice}/pay/naipay")->assertOk();
+        $this->assertSame('https://naipay.naitalk.com/pay/tok123', $start->json('redirect_url'));
+        $reference = $start->json('reference');
+        Http::assertSent(fn ($r) => $r->method() === 'POST' && $r->hasHeader('Authorization', 'Bearer nps_test_key_1234')
+            && $r['service'] === 'direct' && $r['amount'] === 10_750_000 && $r['buyer_email'] === 'naipay-pays@example.test'
+            && $r['notify_url'] === 'https://www.naitalk.test/api/v1/payments/naipay/notify'
+            && $r['return_url'] === 'https://www.naitalk.test/api/v1/payments/naipay/return?reference='.$reference);
+
+        // Clicking again reuses the open NaiPay order
+        $this->assertSame($reference, $this->withToken($token)->postJson("/api/v1/client/invoices/{$invoice}/pay/naipay")->json('reference'));
+
+        // Back before the transfer arrived: still pending, not failed
+        $this->get('/api/v1/payments/naipay/return?reference='.$reference)->assertRedirect('https://www.naitalk.test/client/orders?payment=pending&invoice='.$invoice);
+        $this->assertSame('pending', Payment::where('reference', $reference)->value('status'));
+        $this->assertNotSame('paid', Invoice::where('invoice_number', $invoice)->value('status'));
+
+        // NaiPay pings; we read the order ourselves and it is now paid
+        $status = 'released';
+        $this->postJson('/api/v1/payments/naipay/notify', ['reference' => $reference])->assertOk();
+        $this->assertSame('paid', Invoice::where('invoice_number', $invoice)->value('status'));
+        $this->assertSame('paid', Payment::where('reference', $reference)->value('status'));
+    }
+
+    public function test_a_naipay_ping_alone_or_a_wrong_amount_pays_nothing(): void
+    {
+        $this->enableNaipay();
+        $status = 'pending_payment';
+        $this->fakeNaipay($status, 500);
+        ['token' => $token, 'invoice' => $invoice] = $this->unpaidInvoice('naipay-forged@example.test');
+        $reference = $this->withToken($token)->postJson("/api/v1/client/invoices/{$invoice}/pay/naipay")->json('reference');
+
+        $this->postJson('/api/v1/payments/naipay/notify', ['reference' => $reference])->assertOk();
+        $this->assertSame('pending', Payment::where('reference', $reference)->value('status'));
+
+        $status = 'released'; // "paid", but for ₦5, not the invoice amount
+        $this->artisan('payments:naipay-sync')->assertSuccessful();
+        $this->assertSame('failed', Payment::where('reference', $reference)->value('status'));
+        $this->assertNotSame('paid', Invoice::where('invoice_number', $invoice)->value('status'));
+    }
+
     public function test_paypal_is_captured_on_return_and_pays_the_invoice(): void
     {
         $this->withToken($this->adminToken())->putJson('/api/v1/admin/settings/payment-methods/paypal', [

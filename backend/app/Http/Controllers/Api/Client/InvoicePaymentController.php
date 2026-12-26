@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\NaiTalkPaymentProofUploaded;
 use App\Services\Billing\Money;
 use App\Services\Payments\FlutterwaveGateway;
+use App\Services\Payments\NaipayGateway;
 use App\Services\Payments\PaymentMethodSettings;
 use App\Services\Payments\PayPalGateway;
 use App\Services\Payments\PaystackGateway;
@@ -139,6 +140,39 @@ class InvoicePaymentController extends Controller
         $this->createPendingPayment($invoice, 'paypal', $reference, $charge + ['order_id' => $order['order_id']]);
 
         return response()->json(['redirect_url' => $order['redirect_url'], 'reference' => $reference]);
+    }
+
+    /**
+     * NaiPay direct pay: the client pays by bank transfer on NaiPay (plus NaiPay's fee) and the invoice
+     * is marked paid when NaiPay confirms the money. Clicking again reuses the open NaiPay order.
+     */
+    public function naipay(Request $request, Invoice $invoice, NaipayGateway $gateway)
+    {
+        $this->authorizeInvoice($request, $invoice);
+        $this->ensureAvailable('naipay');
+
+        $open = Payment::query()
+            ->where('invoice_id', $invoice->id)->where('gateway', 'naipay')->where('status', 'pending')
+            ->where('amount_kobo', $invoice->payableKobo())->where('created_at', '>', now()->subDays(2))
+            ->latest('id')->first();
+        if ($url = data_get($open?->gateway_payload, 'charge.pay_url')) {
+            return response()->json(['redirect_url' => $url, 'reference' => $open->reference]);
+        }
+
+        $reference = $this->generateReference();
+        $user = $request->user();
+
+        try {
+            $order = $gateway->createOrder($reference, $invoice->payableKobo(), "NAI TALK invoice {$invoice->invoice_number}", $user->email, $user->name);
+        } catch (PaymentGatewayException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        $this->createPendingPayment($invoice, 'naipay', $reference, [
+            'currency' => 'NGN', 'amount_minor' => $invoice->payableKobo(), 'pay_url' => $order['pay_url'], 'total_kobo' => $order['total_kobo'],
+        ]);
+
+        return response()->json(['redirect_url' => $order['pay_url'], 'reference' => $reference]);
     }
 
     public function bankTransfer(Request $request, Invoice $invoice)

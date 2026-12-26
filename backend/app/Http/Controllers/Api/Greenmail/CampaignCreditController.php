@@ -8,6 +8,7 @@ use App\Models\Greenmail\GreenmailSetting;
 use App\Models\Payment;
 use App\Services\Greenmail\CampaignQuota;
 use App\Services\Payments\FlutterwaveGateway;
+use App\Services\Payments\NaipayGateway;
 use App\Services\Payments\PaymentMethodSettings;
 use App\Services\Payments\PaystackGateway;
 use Illuminate\Http\Request;
@@ -30,7 +31,7 @@ class CampaignCreditController extends Controller
         $packs = collect($quota->packs())->keyBy('emails');
         $data = $request->validate([
             'emails' => ['required', 'integer', 'in:'.$packs->keys()->implode(',')],
-            'gateway' => ['nullable', 'in:paystack,flutterwave'],
+            'gateway' => ['nullable', 'in:paystack,flutterwave,naipay'],
         ]);
 
         $owner = $this->owner($request);
@@ -40,16 +41,19 @@ class CampaignCreditController extends Controller
         abort_unless($service?->client_id, 422, 'This domain is not linked to a NAI TALK account yet. Please contact support to buy campaign emails.');
 
         $gateway = $data['gateway'] ?? ($this->gateways()[0] ?? null);
-        abort_unless($gateway && in_array($gateway, $this->gateways(), true), 422, 'Card payment is not available at the moment. Please try again later.');
+        abort_unless($gateway && in_array($gateway, $this->gateways(), true), 422, 'Payment is not available at the moment. Please try again later.');
 
         $pack = $packs[$data['emails']];
         $reference = 'GMCREDITS-'.Str::upper(Str::random(12));
         $name = GreenmailSetting::query()->where('owner_email', $owner)->value('display_name') ?: $owner;
 
+        $payUrl = null;
         try {
-            $url = $gateway === 'paystack'
-                ? app(PaystackGateway::class)->initialize($owner, $pack['price_kobo'], $reference, rtrim((string) config('app.url'), '/').'/api/v1/payments/paystack/callback')['authorization_url']
-                : app(FlutterwaveGateway::class)->initialize($owner, $name, $pack['price_kobo'], $reference, rtrim((string) config('app.url'), '/').'/api/v1/payments/flutterwave/callback')['link'];
+            $url = match ($gateway) {
+                'paystack' => app(PaystackGateway::class)->initialize($owner, $pack['price_kobo'], $reference, rtrim((string) config('app.url'), '/').'/api/v1/payments/paystack/callback')['authorization_url'],
+                'naipay' => $payUrl = app(NaipayGateway::class)->createOrder($reference, $pack['price_kobo'], 'Green Mail: '.number_format($pack['emails']).' campaign emails', $owner, $name !== $owner ? $name : null, 'For '.$domain)['pay_url'],
+                default => app(FlutterwaveGateway::class)->initialize($owner, $name, $pack['price_kobo'], $reference, rtrim((string) config('app.url'), '/').'/api/v1/payments/flutterwave/callback')['link'],
+            };
         } catch (PaymentGatewayException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }
@@ -63,18 +67,19 @@ class CampaignCreditController extends Controller
             'status' => 'pending',
             'amount_kobo' => $pack['price_kobo'],
             'currency' => 'NGN',
-            'gateway_payload' => ['greenmail_credits' => ['domain' => $domain, 'emails' => $pack['emails'], 'mailbox' => $owner]],
+            'gateway_payload' => ['greenmail_credits' => ['domain' => $domain, 'emails' => $pack['emails'], 'mailbox' => $owner]]
+                + ($payUrl ? ['charge' => ['currency' => 'NGN', 'amount_minor' => $pack['price_kobo'], 'pay_url' => $payUrl]] : []),
         ]);
 
         return response()->json(['url' => $url, 'reference' => $reference]);
     }
 
-    /** @return array<int, string> */
-    private function gateways(): array
+    /** @return array<int, string> the ways to pay that are switched on, card first */
+    public static function gateways(): array
     {
         $settings = app(PaymentMethodSettings::class);
 
-        return array_values(array_filter(['paystack', 'flutterwave'], fn ($g) => $settings->isAvailable($g)));
+        return array_values(array_filter(['paystack', 'flutterwave', 'naipay'], fn ($g) => $settings->isAvailable($g)));
     }
 
     private function owner(Request $request): string

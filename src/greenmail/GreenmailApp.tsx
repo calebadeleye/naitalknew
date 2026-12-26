@@ -320,6 +320,7 @@ function Mailbox({
     window.history.replaceState(null, "", `${window.location.pathname}${params.toString() ? `?${params}` : ""}`);
     setView("campaigns");
     if (result === "success") toast("Payment received. Your campaign emails have been added, and paused campaigns carry on.");
+    else if (result === "pending") toast("Waiting for your transfer. Your emails are added as soon as NaiPay confirms it, usually within minutes.");
     else toast("The payment did not go through, so no emails were added. You can try again.", "error");
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const visible = useVisibleViewport();

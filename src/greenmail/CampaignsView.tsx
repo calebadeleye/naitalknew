@@ -47,17 +47,19 @@ export function CampaignsView({ token, onSessionError }: { token: string; onSess
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
   const [limits, setLimits] = useState<CampaignLimits | null>(null);
   const [quota, setQuota] = useState<CampaignQuota | null>(null);
+  const [payWith, setPayWith] = useState<string[]>([]);
   const [buying, setBuying] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [signupForms, setSignupForms] = useState(false);
 
   const load = useCallback(() => {
-    gm<{ campaigns: Campaign[]; limits: CampaignLimits; quota: CampaignQuota }>("/campaigns", token)
+    gm<{ campaigns: Campaign[]; limits: CampaignLimits; quota: CampaignQuota; pay_with?: string[] }>("/campaigns", token)
       .then((response) => {
         setCampaigns(response.campaigns);
         setLimits(response.limits);
         setQuota(response.quota);
+        setPayWith(response.pay_with ?? []);
       })
       .catch((error) => {
         onSessionError(error);
@@ -75,7 +77,7 @@ export function CampaignsView({ token, onSessionError }: { token: string; onSess
     return () => window.clearInterval(timer);
   }, [sending, load]);
 
-  const buyDialog = buying && quota && <BuyEmailsDialog token={token} quota={quota} onClose={() => setBuying(false)} onSessionError={onSessionError} />;
+  const buyDialog = buying && quota && <BuyEmailsDialog token={token} quota={quota} payWith={payWith} onClose={() => setBuying(false)} onSessionError={onSessionError} />;
 
   if (draft) {
     return <>{buyDialog}<CampaignEditor token={token} draft={draft} limits={limits} quota={quota} onBuy={() => setBuying(true)} onSessionError={onSessionError} onDone={(id) => { setDraft(null); setOpenId(id); }} onCancel={() => setDraft(null)} /></>;

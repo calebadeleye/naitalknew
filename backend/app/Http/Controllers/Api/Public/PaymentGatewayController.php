@@ -8,6 +8,7 @@ use App\Models\Payment;
 use App\Notifications\NaiTalkWalletFunded;
 use App\Services\Notifications\ClientNotifier;
 use App\Services\Payments\FlutterwaveGateway;
+use App\Services\Payments\NaipayGateway;
 use App\Services\Payments\PayPalGateway;
 use App\Services\Payments\PaystackGateway;
 use App\Services\Payments\ReconcileInvoicePaymentService;
@@ -116,6 +117,48 @@ class PaymentGatewayController extends Controller
 
             return $this->matchCharge($payment, $gateway->capture((string) data_get($payment->gateway_payload, 'charge.order_id')));
         }, $reconciler, $wallet, $savedCards, 'paypal');
+    }
+
+    /** The client is back from NaiPay. A bank transfer may still be on its way: then the payment stays pending. */
+    public function naipayReturn(Request $request, NaipayGateway $gateway, ReconcileInvoicePaymentService $reconciler, WalletService $wallet, SavedPaymentMethodService $savedCards)
+    {
+        $payment = Payment::query()->where('reference', (string) $request->query('reference'))->where('gateway', 'naipay')->first();
+        if (! $payment) {
+            return redirect()->away(rtrim(config('app.frontend_url'), '/').'/client/orders?payment=not_found');
+        }
+        $this->settleNaipay($payment, $gateway, $reconciler, $wallet, $savedCards);
+
+        return $this->redirectFor($payment->fresh());
+    }
+
+    /** NaiPay says an order changed. We read it with our own key, so a forged ping can't mark anything paid. */
+    public function naipayNotify(Request $request, NaipayGateway $gateway, ReconcileInvoicePaymentService $reconciler, WalletService $wallet, SavedPaymentMethodService $savedCards)
+    {
+        $payment = Payment::query()->where('reference', (string) $request->input('reference'))->where('gateway', 'naipay')->first();
+        if ($payment) {
+            $this->settleNaipay($payment, $gateway, $reconciler, $wallet, $savedCards);
+        }
+
+        return response()->json(['message' => 'ok']);
+    }
+
+    /** Settles a pending NaiPay payment once NaiPay has an answer; leaves it pending while the transfer is on its way. */
+    public function settleNaipay(Payment $payment, NaipayGateway $gateway, ReconcileInvoicePaymentService $reconciler, WalletService $wallet, SavedPaymentMethodService $savedCards): void
+    {
+        if ($payment->status !== 'pending') {
+            return;
+        }
+        try {
+            $result = $gateway->check($payment);
+        } catch (PaymentGatewayException $exception) {
+            Log::warning('NaiPay check failed; will try again.', ['reference' => $payment->reference, 'error' => $exception->getMessage()]);
+
+            return; // NaiPay unreachable: not a failed payment
+        }
+        if ($result['state'] === 'pending') {
+            return;
+        }
+        $this->settle($payment->reference, fn () => $result, $reconciler, $wallet, $savedCards, 'naipay');
     }
 
     private function verifyStripe(string $reference, StripeGateway $gateway): array
@@ -251,7 +294,18 @@ class PaymentGatewayController extends Controller
             return redirect()->away($frontendUrl.'/client/orders?payment=not_found');
         }
 
-        $status = $payment->status === 'paid' ? 'success' : 'failed';
+        return $this->redirectFor($payment);
+    }
+
+    /** Back to where the client started, saying how the payment went (success, pending or failed). */
+    private function redirectFor(Payment $payment)
+    {
+        $frontendUrl = rtrim(config('app.frontend_url'), '/');
+        $status = match ($payment->status) {
+            'paid' => 'success',
+            'pending' => 'pending',
+            default => 'failed',
+        };
 
         if ($payment->purpose === 'wallet_topup') {
             return redirect()->away($frontendUrl.'/client/wallet?funding='.$status);

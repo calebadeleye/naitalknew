@@ -63,6 +63,15 @@ class PaymentMethodSettings
                 'ngn_rate' => ['label' => 'Naira per 1 unit of that currency'],
             ],
         ],
+        // Clients pay by bank transfer on NaiPay; the money goes straight to NAI TALK's NaiPay wallet.
+        'naipay' => [
+            'label' => 'NaiPay',
+            'default_enabled' => false,
+            'fields' => [
+                'api_key' => ['label' => 'NaiPay shop key (nps_...)', 'secret' => true, 'required' => true, 'env' => 'services.naipay.api_key'],
+                'base_url' => ['label' => 'NaiPay address', 'default' => 'https://naipay.naitalk.com'],
+            ],
+        ],
         'bank_transfer' => [
             'label' => 'Bank transfer',
             'default_enabled' => true,
@@ -71,7 +80,7 @@ class PaymentMethodSettings
     ];
 
     /** The gateways that redirect the client to a hosted payment page. */
-    public const REDIRECT_GATEWAYS = ['paystack', 'flutterwave', 'stripe', 'paypal'];
+    public const REDIRECT_GATEWAYS = ['paystack', 'flutterwave', 'stripe', 'paypal', 'naipay'];
 
     private ?array $cache = null;
 

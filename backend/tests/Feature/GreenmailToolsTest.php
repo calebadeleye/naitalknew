@@ -560,6 +560,42 @@ class GreenmailToolsTest extends TestCase
         $this->assertSame('paid', $payment->fresh()->status);
     }
 
+    public function test_campaign_emails_can_be_bought_with_naipay_once_the_transfer_arrives(): void
+    {
+        $this->app->instance(\App\Services\Payments\PaymentMethodSettings::class, new class extends \App\Services\Payments\PaymentMethodSettings
+        {
+            public function isAvailable(string $method): bool
+            {
+                return in_array($method, ['paystack', 'naipay'], true);
+            }
+
+            public function value(string $method, string $field): ?string
+            {
+                return $field === 'api_key' ? 'nps_test' : ($field === 'secret_key' ? 'sk_test_x' : parent::value($method, $field));
+            }
+        });
+        config(['services.naipay.callback_url' => 'https://www.naitalk.test']);
+        $status = 'pending_payment';
+        \Illuminate\Support\Facades\Http::fake(function ($request) use (&$status) {
+            return $request->method() === 'POST'
+                ? \Illuminate\Support\Facades\Http::response(['status' => 'pending_payment', 'service' => 'direct', 'amount' => $request['amount'], 'total' => $request['amount'] + 10000, 'pay_url' => 'https://naipay.test/pay/x'], 201)
+                : \Illuminate\Support\Facades\Http::response(['status' => $status, 'service' => 'direct', 'amount' => 250000]);
+        });
+        $token = $this->token();
+        $this->assertSame(['paystack', 'naipay'], $this->withHeader('X-Greenmail-Token', $token)->getJson('/api/v1/greenmail/campaigns')->json('pay_with'));
+
+        $checkout = $this->withHeader('X-Greenmail-Token', $token)->postJson('/api/v1/greenmail/campaigns/credits/checkout', ['emails' => 1000, 'gateway' => 'naipay'])
+            ->assertOk()->assertJsonPath('url', 'https://naipay.test/pay/x');
+        $reference = $checkout->json('reference');
+        $this->get('/api/v1/payments/naipay/return?reference='.$reference)->assertRedirectContains('/greenmail?domain=calebadeleye.com&credits=pending');
+        $this->assertSame(0, $this->withHeader('X-Greenmail-Token', $token)->getJson('/api/v1/greenmail/campaigns/quota')->json('quota.credits'));
+
+        $status = 'released';
+        $this->postJson('/api/v1/payments/naipay/notify', ['reference' => $reference])->assertOk();
+        $this->postJson('/api/v1/payments/naipay/notify', ['reference' => $reference])->assertOk(); // a repeat adds nothing
+        $this->assertSame(1000, $this->withHeader('X-Greenmail-Token', $token)->getJson('/api/v1/greenmail/campaigns/quota')->json('quota.credits'));
+    }
+
     public function test_template_placeholders_in_an_ordinary_email_use_the_recipients_name(): void
     {
         $token = $this->token();
