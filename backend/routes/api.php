@@ -164,6 +164,7 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/contacts', [GreenmailContactController::class, 'store']);
             Route::put('/contacts/{contact}', [GreenmailContactController::class, 'update']);
             Route::delete('/contacts/{contact}', [GreenmailContactController::class, 'destroy']);
+            Route::post('/contacts/read-file', [GreenmailContactController::class, 'readFile'])->middleware('throttle:20,1');
             Route::post('/contacts/import', [GreenmailContactController::class, 'import'])->middleware('throttle:20,1');
             Route::post('/contact-groups', [GreenmailContactController::class, 'storeGroup']);
             Route::put('/contact-groups/{group}', [GreenmailContactController::class, 'updateGroup']);

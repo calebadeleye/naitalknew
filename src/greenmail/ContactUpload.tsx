@@ -1,22 +1,33 @@
 import React, { useState } from "react";
 import { Loader2, Upload, X } from "lucide-react";
 import { gm, type ContactGroup } from "./api";
-import { readContactFile, type ContactFile } from "./contactFile";
+import { contactsFromRows, readContactFile, type ContactFile } from "./contactFile";
 
 export type ImportResult = { message: string; created: number; contact_ids: number[]; group: ContactGroup | null };
 
 const input = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#1f9d4c]";
 
-/** "Upload contacts" button: picks a CSV or vCard and opens the dialog below. */
-export function UploadContactsButton({ onPicked }: { onPicked: (file: { name: string; read: ContactFile }) => void }) {
+/** Most contacts one upload can add (the server's limit too). */
+export const MAX_UPLOAD_CONTACTS = 10000;
+
+const SPREADSHEET = /\.(xlsx?|ods)$/i;
+
+/** "Upload contacts" button: picks a CSV, vCard or spreadsheet and opens the dialog below. */
+export function UploadContactsButton({ token, onPicked, onSessionError }: { token: string; onPicked: (file: { name: string; read: ContactFile }) => void; onSessionError?: (error: unknown) => void }) {
   const [error, setError] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const found = (name: string, read: ContactFile) => {
+    if (read.contacts.length === 0) setError("No email addresses were found in that file. It needs a column of email addresses.");
+    else onPicked({ name, read });
+  };
   return (
     <span className="inline-flex flex-col">
       <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-[#1f9d4c] hover:text-[#14632f]">
-        <Upload className="h-3.5 w-3.5" /> Upload contacts
+        {reading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />} {reading ? "Reading file…" : "Upload contacts"}
         <input
           type="file"
-          accept=".csv,.txt,.tsv,.vcf,text/csv,text/vcard"
+          accept=".csv,.txt,.tsv,.vcf,.xls,.xlsx,.ods,text/csv,text/vcard,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet"
+          disabled={reading}
           className="sr-only"
           aria-label="Upload a contact list"
           onChange={(event) => {
@@ -24,19 +35,25 @@ export function UploadContactsButton({ onPicked }: { onPicked: (file: { name: st
             event.target.value = "";
             setError(null);
             if (!file) return;
-            if (/\.xlsx?$/i.test(file.name)) {
-              setError("Excel files can't be read directly. In Excel choose File → Save As → CSV, then upload that.");
-              return;
-            }
             if (file.size > 5 * 1024 * 1024) {
               setError("That file is over 5 MB. Split it into smaller files.");
               return;
             }
-            void file.text().then((text) => {
-              const read = readContactFile(file.name, text);
-              if (read.contacts.length === 0) setError("No email addresses were found in that file. It needs a column of email addresses.");
-              else onPicked({ name: file.name, read });
-            });
+            if (SPREADSHEET.test(file.name)) {
+              // Excel/OpenDocument files are read on the server, then handled like a CSV.
+              const body = new FormData();
+              body.append("file", file);
+              setReading(true);
+              void gm<{ rows: string[][] }>("/contacts/read-file", token, { method: "POST", body })
+                .then((result) => found(file.name, contactsFromRows(result.rows)))
+                .catch((err) => {
+                  onSessionError?.(err);
+                  setError(err instanceof Error ? err.message : "That file could not be read.");
+                })
+                .finally(() => setReading(false));
+              return;
+            }
+            void file.text().then((text) => found(file.name, readContactFile(file.name, text)));
           }}
         />
       </label>
@@ -55,6 +72,7 @@ export function ContactUploadDialog({ token, file, groups, onClose, onImported, 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { contacts, withoutEmail } = file.read;
+  const tooMany = contacts.length > MAX_UPLOAD_CONTACTS;
 
   const save = async () => {
     setBusy(true);
@@ -140,11 +158,16 @@ export function ContactUploadDialog({ token, file, groups, onClose, onImported, 
           Send this campaign to them
         </label>
         <p className="mt-2 text-xs text-slate-500">People already in your contacts keep their details. Only upload people who agreed to hear from you.</p>
+        {tooMany && (
+          <p role="alert" className="mt-2 text-sm text-red-600">
+            That's {contacts.length.toLocaleString()} people. One upload can add up to {MAX_UPLOAD_CONTACTS.toLocaleString()}: split the file into smaller ones.
+          </p>
+        )}
         {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
 
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
-          <button type="button" disabled={busy || (choice === "new" && !groupName.trim())} onClick={() => void save()} className="inline-flex items-center gap-1.5 rounded-lg bg-[#1f9d4c] px-4 py-2 text-sm font-bold text-white disabled:opacity-60">
+          <button type="button" disabled={busy || tooMany || (choice === "new" && !groupName.trim())} onClick={() => void save()} className="inline-flex items-center gap-1.5 rounded-lg bg-[#1f9d4c] px-4 py-2 text-sm font-bold text-white disabled:opacity-60">
             {busy && <Loader2 className="h-4 w-4 animate-spin" />} Add {contacts.length.toLocaleString()} {contacts.length === 1 ? "contact" : "contacts"}
           </button>
         </div>

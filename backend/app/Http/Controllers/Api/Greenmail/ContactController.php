@@ -49,6 +49,46 @@ class ContactController extends Controller
     }
 
     /**
+     * Reads an Excel or OpenDocument spreadsheet (first sheet) into rows of
+     * text, so the page can find the email/name columns the same way it does
+     * for a CSV. Nothing is saved here.
+     */
+    public function readFile(Request $request)
+    {
+        $request->validate(
+            ['file' => ['required', 'file', 'max:5120', 'mimes:xls,xlsx,ods']],
+            ['file.max' => 'That file is over 5 MB. Split it into smaller files.', 'file.mimes' => 'Upload an Excel (.xls, .xlsx), OpenDocument (.ods), CSV or vCard file.'],
+        );
+        ini_set('memory_limit', '512M');
+
+        try {
+            $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($request->file('file')->getRealPath(), ['Xls', 'Xlsx', 'Ods']);
+            $reader->setReadDataOnly(true);
+            $reader->setReadEmptyCells(false);
+            $sheet = $reader->load($request->file('file')->getRealPath())->getSheet(0);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => 'That spreadsheet could not be read. In Excel choose File → Save As → CSV, then upload that.'], 422);
+        }
+
+        $lastRow = min($sheet->getHighestDataRow(), self::MAX_SHEET_ROWS);
+        $lastCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(min(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestDataColumn()), 30));
+        $rows = [];
+        foreach ($sheet->rangeToArray("A1:{$lastCol}{$lastRow}", '', false, false) as $row) {
+            $cells = array_map(fn ($v) => trim(is_scalar($v) ? (string) $v : ''), $row);
+            while ($cells && end($cells) === '') {
+                array_pop($cells);
+            }
+            if ($cells) {
+                $rows[] = $cells;
+            }
+        }
+
+        return response()->json(['rows' => $rows, 'truncated' => $sheet->getHighestDataRow() > self::MAX_SHEET_ROWS]);
+    }
+
+    private const MAX_SHEET_ROWS = 50000;
+
+    /**
      * Adds an uploaded list. New addresses become contacts; ones already there
      * keep their details and only get blanks filled in. Optionally all of them
      * go into a group (an existing one, or a new one by name).

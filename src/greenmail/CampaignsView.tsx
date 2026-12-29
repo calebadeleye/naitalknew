@@ -327,7 +327,7 @@ function CampaignEditor({ token, draft: initial, limits, quota, onBuy, onSession
               <input type="checkbox" className="h-4 w-4 accent-[#1f9d4c]" checked={draft.allContacts} onChange={(event) => setDraft({ ...draft, allContacts: event.target.checked })} />
               All my contacts ({totalContacts?.toLocaleString() ?? "…"})
             </label>
-            <UploadContactsButton onPicked={setUpload} />
+            <UploadContactsButton token={token} onPicked={setUpload} onSessionError={onSessionError} />
           </div>
 
           {!draft.allContacts && groups.length > 0 && (

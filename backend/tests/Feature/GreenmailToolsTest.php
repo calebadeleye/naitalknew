@@ -211,6 +211,30 @@ class GreenmailToolsTest extends TestCase
         $this->assertCount(0, $this->sent);
     }
 
+    public function test_excel_files_are_read_into_rows_for_the_upload_and_nothing_is_saved(): void
+    {
+        $token = $this->token();
+        $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $book->getActiveSheet()->fromArray([['Full Name', 'E-mail', 'Mobile'], ['Ada Obi', 'ada@example.com', 8031234567], [null, null, null], ['Tolu Ade', 'tolu@example.com', '']]);
+
+        foreach (['xlsx' => 'Xlsx', 'xls' => 'Xls'] as $ext => $writer) {
+            $path = tempnam(sys_get_temp_dir(), 'gm').".{$ext}";
+            \PhpOffice\PhpSpreadsheet\IOFactory::createWriter($book, $writer)->save($path);
+            $file = new \Illuminate\Http\UploadedFile($path, "list.{$ext}", null, null, true);
+
+            $this->withHeader('X-Greenmail-Token', $token)->post('/api/v1/greenmail/contacts/read-file', ['file' => $file], ['Accept' => 'application/json'])
+                ->assertOk()
+                ->assertExactJson(['rows' => [['Full Name', 'E-mail', 'Mobile'], ['Ada Obi', 'ada@example.com', '8031234567'], ['Tolu Ade', 'tolu@example.com']], 'truncated' => false]);
+            @unlink($path);
+        }
+        $this->assertSame(0, GreenmailContact::query()->count());
+
+        // Not a spreadsheet, or a broken one: a plain message.
+        $fake = \Illuminate\Http\UploadedFile::fake()->createWithContent('list.xlsx', 'not really excel');
+        $this->withHeader('X-Greenmail-Token', $token)->post('/api/v1/greenmail/contacts/read-file', ['file' => $fake], ['Accept' => 'application/json'])->assertStatus(422);
+        $this->flushHeaders()->post('/api/v1/greenmail/contacts/read-file', [], ['Accept' => 'application/json'])->assertUnauthorized();
+    }
+
     public function test_an_uploaded_contact_list_goes_into_a_group_and_a_campaign_can_go_to_that_group(): void
     {
         $token = $this->token();
