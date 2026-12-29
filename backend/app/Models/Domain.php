@@ -67,6 +67,24 @@ class Domain extends Model
         ];
     }
 
+    /** A name whose earlier order was cancelled before payment is being ordered again. */
+    public function reopenForOrder(string $orderType): void
+    {
+        if ($this->status !== 'cancelled') {
+            return;
+        }
+
+        $transfer = $orderType === 'transfer';
+
+        $this->forceFill([
+            'source' => $transfer ? 'spaceship_transferred' : 'spaceship_registered',
+            'status' => 'pending',
+            'registration_status' => $transfer ? null : 'pending_payment',
+            'transfer_status' => $transfer ? 'transfer_pending_payment' : null,
+            'auto_renew' => true,
+        ])->save();
+    }
+
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);

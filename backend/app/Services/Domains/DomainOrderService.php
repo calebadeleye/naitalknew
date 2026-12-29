@@ -79,6 +79,8 @@ class DomainOrderService
                 ]
             );
 
+            $domain->reopenForOrder('transfer');
+
             $order = $this->createOrderRecord($client, $breakdown);
             $this->createOrderItem($order, DomainOrder::class, null, "Domain Transfer — {$domainName}", $breakdown['taxable_kobo']);
             $invoice = $this->createInvoiceRecord($client, $order, $breakdown);
@@ -172,6 +174,8 @@ class DomainOrderService
                 'registration_status' => 'pending_payment',
                 'auto_renew' => true,
             ]);
+
+            $domain->reopenForOrder('registration');
 
             $domainSubtotal = (int) $domainPrice['registration_kobo'];
             $hostingPlan = null;

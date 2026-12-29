@@ -1132,6 +1132,11 @@
     @apply border-b border-white/8 px-3 py-3 text-white/70;
   }
 
+  /* Wide tables scroll sideways; keep a row's buttons in view while they do. */
+  .admin-table td.admin-row-actions {
+    @apply sticky right-0 whitespace-nowrap bg-[#0b1014];
+  }
+
   .portal-shell {
     @apply min-h-screen bg-[#02070a] text-white lg:grid lg:grid-cols-[260px_1fr];
   }
@@ -1897,6 +1902,10 @@
 [data-theme="light"] :is(.metric-card, .dashboard-card, .portal-card, .admin-panel, .admin-card, .catalog-card, .hosting-stat-card, .hosting-modal, .donut-chart span) {
   background: #ffffff;
   box-shadow: 0 1px 2px rgba(11, 22, 32, 0.06), 0 8px 24px -16px rgba(11, 22, 32, 0.18);
+}
+
+[data-theme="light"] .admin-table td.admin-row-actions {
+  background: #ffffff;
 }
 
 /* bg-black/20-style inset boxes (in markup or applied in a rule above): a

@@ -56,6 +56,8 @@ class DomainController extends Controller
 
         $domains = Domain::query()
             ->where('client_id', $client->id)
+            // Never registered: the order for it was cancelled before payment.
+            ->where('status', '!=', 'cancelled')
             ->with('linkedHostingService')
             ->latest()
             ->get()

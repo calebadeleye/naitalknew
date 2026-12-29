@@ -235,6 +235,7 @@ class InvoicePaymentController extends Controller
 
         abort_if(! $client || $invoice->client_id !== $client->id, 403, 'This invoice does not belong to your account.');
         abort_if($invoice->status === 'paid', 422, 'This invoice has already been paid.');
+        abort_if($invoice->status === 'cancelled', 422, 'This invoice has been cancelled.');
     }
 
     private function ensureAvailable(string $method): void

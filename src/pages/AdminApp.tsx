@@ -1840,6 +1840,7 @@ export function AdminRecordsSection({
             <tbody>
               {rows.map((row, index) => {
                 const typedRow = row as Record<string, unknown>;
+                const actions = renderRowActions?.(typedRow) ?? null;
                 return (
                   <tr
                     key={String(typedRow.id || index)}
@@ -1850,7 +1851,7 @@ export function AdminRecordsSection({
                       <td key={column}>{renderValue(typedRow[column])}</td>
                     ))}
                     {(renderRowActions || onRowClick) && (
-                      <td>{renderRowActions ? renderRowActions(typedRow) : null}</td>
+                      <td className={actions ? "admin-row-actions" : undefined}>{actions}</td>
                     )}
                   </tr>
                 );
@@ -4993,7 +4994,7 @@ export const adminRecordFilterDefs: Partial<Record<AdminRecordsSectionId, AdminR
       key: "status",
       label: "Status",
       type: "select",
-      options: [{ value: "pending_payment", label: "Pending payment" }, { value: "completed", label: "Completed" }],
+      options: [{ value: "pending_payment", label: "Pending payment" }, { value: "completed", label: "Completed" }, { value: "cancelled", label: "Cancelled" }],
     },
     {
       key: "billing_cycle",
@@ -5012,6 +5013,7 @@ export const adminRecordFilterDefs: Partial<Record<AdminRecordsSectionId, AdminR
         { value: "paid", label: "Paid" },
         { value: "partially_paid", label: "Partially paid" },
         { value: "overdue", label: "Overdue" },
+        { value: "cancelled", label: "Cancelled" },
       ],
     },
   ],
@@ -5199,6 +5201,7 @@ export const adminRecordFilterDefs: Partial<Record<AdminRecordsSectionId, AdminR
         { value: "processing", label: "Processing" },
         { value: "completed", label: "Completed" },
         { value: "failed", label: "Failed" },
+        { value: "cancelled", label: "Cancelled" },
       ],
     },
     {
@@ -5570,6 +5573,31 @@ export function AdminApp() {
       setMessage(error instanceof Error ? error.message : "Updating website quote status failed");
     } finally {
       setWebsiteQuoteActionBusyId(null);
+    }
+  };
+
+  const [cancellingOrderNumber, setCancellingOrderNumber] = useState<string | null>(null);
+
+  const cancelOrder = async (orderNumber: string, section: "orders" | "domainOrders") => {
+    const reason = window.prompt(
+      `Cancel order ${orderNumber}? This closes everything on the order, including its invoice, and can't be undone. Any wallet money used goes back to the client's wallet.\n\nReason (kept in the audit log):`,
+    );
+    if (!reason?.trim()) return;
+
+    setCancellingOrderNumber(orderNumber);
+
+    try {
+      await laravelApi(`/api/v1/admin/orders/${orderNumber}/cancel`, adminToken, {
+        method: "POST",
+        body: JSON.stringify({ reason: reason.trim() }),
+      });
+      setMessage(`Order ${orderNumber} has been cancelled.`);
+      await loadAdminRecords(section, adminToken);
+      void loadAdminDashboard(adminToken);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Cancelling the order failed");
+    } finally {
+      setCancellingOrderNumber(null);
     }
   };
 
@@ -6680,10 +6708,42 @@ export function AdminApp() {
                       </div>
                     );
                   }
+                : activeSection === "orders"
+                  ? (row) => {
+                      const orderNumber = String(row.order_number);
+
+                      if (row.status !== "pending_payment") return null;
+
+                      return (
+                          <button
+                            type="button"
+                            className="btn-outline !min-h-9 !px-3 !py-1.5 !text-[10px]"
+                            disabled={cancellingOrderNumber === orderNumber}
+                            onClick={() => void cancelOrder(orderNumber, "orders")}
+                          >
+                            {cancellingOrderNumber === orderNumber ? "Cancelling..." : "Cancel Order"}
+                          </button>
+                      );
+                    }
                 : activeSection === "domainOrders"
                   ? (row) => {
                       const domainOrderId = Number(row.id);
                       const isBusy = domainActionBusyId === domainOrderId;
+
+                      const orderNumber = typeof row.order_number === "string" ? row.order_number : null;
+
+                      if (row.status === "pending_payment" && orderNumber) {
+                        return (
+                          <button
+                            type="button"
+                            className="btn-outline !min-h-9 !px-3 !py-1.5 !text-[10px]"
+                            disabled={cancellingOrderNumber === orderNumber}
+                            onClick={() => void cancelOrder(orderNumber, "domainOrders")}
+                          >
+                            {cancellingOrderNumber === orderNumber ? "Cancelling..." : "Cancel Order"}
+                          </button>
+                        );
+                      }
 
                       if (row.status !== "awaiting_manual_registration") return null;
 

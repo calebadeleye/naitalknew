@@ -51,6 +51,29 @@ class ReconcileInvoicePaymentService
 
             $invoice = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
 
+            // The order was cancelled while this payment was on its way: keep the
+            // client's money safe in their wallet, and don't bring the order back.
+            if ($invoice->status === 'cancelled') {
+                $payment->forceFill([
+                    'status' => 'paid',
+                    'amount_kobo' => $amountKobo,
+                    'paid_at' => now(),
+                    'reconciled_at' => now(),
+                    'gateway_payload' => $context['gateway_payload'] ?? $payment->gateway_payload,
+                ])->save();
+
+                $this->wallet->credit($invoice->client, $amountKobo, 'cancelled_invoice_credit', [
+                    'invoice_id' => $invoice->id,
+                    'order_id' => $invoice->order_id,
+                    'payment_reference' => $payment->reference,
+                    'description' => "Payment received for cancelled invoice {$invoice->invoice_number}",
+                ]);
+
+                $this->logAudit($invoice, $payment, $method, 'cancelled_invoice', $context);
+
+                return ['invoice' => $invoice, 'outcome' => 'cancelled_invoice'];
+            }
+
             $expected = $this->vatCalculator->calculate((int) $invoice->subtotal_kobo, (int) $invoice->discount_kobo, (float) $invoice->vat_rate);
 
             if ($expected['vat_amount_kobo'] !== (int) $invoice->tax_kobo || $expected['total_kobo'] !== (int) $invoice->total_kobo) {
@@ -170,7 +193,7 @@ class ReconcileInvoicePaymentService
             return ['invoice' => $invoice, 'outcome' => $outcome, 'services' => $servicesToProvision, 'payment' => $payment];
         });
 
-        if ($outcome['outcome'] === 'already_reconciled') {
+        if (in_array($outcome['outcome'], ['already_reconciled', 'cancelled_invoice'], true)) {
             return $outcome['invoice'];
         }
 

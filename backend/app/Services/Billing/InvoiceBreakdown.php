@@ -18,7 +18,7 @@ class InvoiceBreakdown
     public function build(Invoice $invoice): array
     {
         $vatRate = (float) $invoice->vat_rate;
-        $balanceDueKobo = max($invoice->total_kobo - $invoice->amount_paid_kobo, 0);
+        $balanceDueKobo = $invoice->status === 'cancelled' ? 0 : max($invoice->total_kobo - $invoice->amount_paid_kobo, 0);
 
         return [
             'vat_rate' => $vatRate,

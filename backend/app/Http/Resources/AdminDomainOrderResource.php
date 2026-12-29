@@ -29,6 +29,8 @@ class AdminDomainOrderResource extends JsonResource
             'price_kobo' => $this->price_kobo,
             'vat_amount_kobo' => $this->vat_amount_kobo,
             'total_amount_kobo' => $this->total_amount_kobo,
+            // Set when this came from a checkout order (renewals don't have one).
+            'order_number' => $this->order?->order_number,
             'id' => $this->id,
             'domain_id' => $this->domain_id,
             'hosting_service_id' => $this->hosting_service_id,

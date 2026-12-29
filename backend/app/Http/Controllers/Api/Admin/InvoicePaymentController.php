@@ -14,6 +14,7 @@ class InvoicePaymentController extends Controller
     public function markPaid(Request $request, Invoice $invoice, ReconcileInvoicePaymentService $reconciler)
     {
         abort_if($invoice->status === 'paid', 422, 'This invoice has already been paid.');
+        abort_if($invoice->status === 'cancelled', 422, 'This invoice has been cancelled.');
 
         $payload = $request->validate([
             'amount_kobo' => ['nullable', 'integer', 'min:1'],
@@ -40,6 +41,8 @@ class InvoicePaymentController extends Controller
 
     public function rejectBankTransfer(Request $request, Invoice $invoice)
     {
+        abort_if($invoice->status === 'cancelled', 422, 'This invoice has been cancelled.');
+
         $payload = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
 
         $payment = Payment::query()->where('invoice_id', $invoice->id)->where('gateway', 'bank_transfer')->first();
