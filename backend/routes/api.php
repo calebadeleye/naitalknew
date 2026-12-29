@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\Admin\BlogPostController;
 use App\Http\Controllers\Api\Admin\ChurnAnalyticsController;
 use App\Http\Controllers\Api\Admin\ClientLifecycleController;
 use App\Http\Controllers\Api\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Api\Admin\DnsZoneController;
 use App\Http\Controllers\Api\Admin\DomainAssignmentController;
 use App\Http\Controllers\Api\Admin\DomainController as AdminDomainController;
 use App\Http\Controllers\Api\Admin\DomainPricingController;
@@ -43,6 +44,7 @@ use App\Http\Controllers\Api\Client\DashboardController as ClientDashboardContro
 use App\Http\Controllers\Api\Client\NaitalkCallController as ClientNaitalkCallController;
 use App\Http\Controllers\Api\Client\DomainContactController;
 use App\Http\Controllers\Api\Client\DomainController;
+use App\Http\Controllers\Api\Client\DomainDnsController;
 use App\Http\Controllers\Api\Client\DomainOrderController;
 use App\Http\Controllers\Api\Client\DomainTransferController;
 use App\Http\Controllers\Api\Client\HelpAssistantController;
@@ -99,6 +101,7 @@ use App\Http\Controllers\Api\Public\GreenmailStatsController;
 use App\Http\Controllers\Api\Public\PaymentGatewayController;
 use App\Http\Controllers\Api\Public\TrackingController;
 use App\Http\Controllers\Api\Public\WebsiteQuoteController as PublicWebsiteQuoteController;
+use App\Http\Middleware\EnsureDnsEnabled;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -317,6 +320,12 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/domains', [DomainController::class, 'index']);
             Route::get('/domains/{domain}', [DomainController::class, 'show']);
             Route::get('/domains/transfers/eligibility', [DomainTransferController::class, 'eligibility']);
+            Route::get('/dns/status', [DomainDnsController::class, 'status']);
+            Route::middleware(EnsureDnsEnabled::class)->group(function (): void {
+                Route::get('/domains/{domain}/dns', [DomainDnsController::class, 'show'])->whereNumber('domain');
+                Route::get('/domains/{domain}/nameservers', [DomainDnsController::class, 'showNameservers'])->whereNumber('domain');
+                Route::post('/domains/{domain}/dns/check-delegation', [DomainDnsController::class, 'checkDelegation'])->whereNumber('domain')->middleware('throttle:dns-write');
+            });
             Route::get('/domain-contact', [DomainContactController::class, 'show']);
             Route::get('/naitalk-call', [ClientNaitalkCallController::class, 'index']);
             Route::get('/naitalk-call/{tenant}/report', [ClientNaitalkCallController::class, 'report']);
@@ -353,6 +362,14 @@ Route::prefix('v1')->group(function (): void {
                 Route::patch('/domains/{domain}/auto-renew', [DomainController::class, 'updateAutoRenew']);
                 Route::post('/domains/{domain}/hosting', [DomainController::class, 'addHosting']);
                 Route::post('/domains/{domain}/renew', [DomainController::class, 'renew']);
+
+                Route::middleware([EnsureDnsEnabled::class, 'throttle:dns-write'])->group(function (): void {
+                    Route::post('/domains/{domain}/dns', [DomainDnsController::class, 'enable'])->whereNumber('domain');
+                    Route::post('/domains/{domain}/dns/records', [DomainDnsController::class, 'storeRecord'])->whereNumber('domain');
+                    Route::put('/domains/{domain}/dns/records/{record}', [DomainDnsController::class, 'updateRecord'])->whereNumber('domain');
+                    Route::delete('/domains/{domain}/dns/records/{record}', [DomainDnsController::class, 'destroyRecord'])->whereNumber('domain');
+                    Route::put('/domains/{domain}/nameservers', [DomainDnsController::class, 'updateNameservers'])->whereNumber('domain')->middleware('throttle:dns-nameservers');
+                });
 
                 Route::prefix('services/{service}')->group(function (): void {
                     Route::get('/manage', [HostingControlPanelController::class, 'show']);
@@ -543,6 +560,12 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/domains/{domain}/disable-auto-renew', [AdminDomainController::class, 'disableAutoRenew']);
             Route::post('/domains/{domain}/note', [AdminDomainController::class, 'addNote']);
             Route::get('/domains/{domain}/sync-logs', [AdminDomainController::class, 'syncLogs']);
+
+            Route::middleware(EnsureDnsEnabled::class)->group(function (): void {
+                Route::get('/dns/zones', [DnsZoneController::class, 'index']);
+                Route::get('/dns/zones/{zone}', [DnsZoneController::class, 'show']);
+                Route::post('/dns/zones/{zone}/check-delegation', [DnsZoneController::class, 'checkDelegation']);
+            });
 
             Route::get('/domain-assignments', [DomainAssignmentController::class, 'index']);
             Route::post('/domain-assignments/{domain}/assign', [DomainAssignmentController::class, 'assign']);

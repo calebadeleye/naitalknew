@@ -160,6 +160,48 @@ class SpaceshipClient
     }
 
     /**
+     * The domain's current nameservers. `provider` is "basic" (Spaceship's
+     * own nameservers) or "custom".
+     *
+     * @return array{provider: string, hosts: array<int, string>}
+     */
+    public function getNameservers(string $domain): array
+    {
+        $response = $this->request('GET', "/domains/{$domain}", [], action: 'nameservers_get', dryRun: fn () => [
+            'name' => $domain,
+            'nameservers' => ['provider' => 'basic', 'hosts' => ['launch1.spaceship.net', 'launch2.spaceship.net']],
+        ], forceLive: true);
+
+        return [
+            'provider' => (string) ($response['nameservers']['provider'] ?? 'basic'),
+            'hosts' => array_values(array_map(fn ($host) => Str::lower(rtrim((string) $host, '.')), (array) ($response['nameservers']['hosts'] ?? []))),
+        ];
+    }
+
+    /**
+     * Points the domain at custom nameservers (2 to 12 hosts). Changes the
+     * live registry, so it is simulated while sandbox_mode is on. Spaceship
+     * allows 5 of these per domain every 5 minutes.
+     *
+     * @param  array<int, string>  $hosts
+     * @return array{provider: string, hosts: array<int, string>}
+     */
+    public function updateNameservers(string $domain, array $hosts): array
+    {
+        $hosts = array_values(array_map(fn (string $host) => Str::lower(rtrim(trim($host), '.')), $hosts));
+
+        $response = $this->request('PUT', "/domains/{$domain}/nameservers", ['provider' => 'custom', 'hosts' => $hosts], action: 'nameservers_update', dryRun: fn () => [
+            'provider' => 'custom',
+            'hosts' => $hosts,
+        ]);
+
+        return [
+            'provider' => (string) ($response['provider'] ?? 'custom'),
+            'hosts' => array_values((array) ($response['hosts'] ?? $hosts)),
+        ];
+    }
+
+    /**
      * Pulls the TLD price list (registration/renewal/transfer, in the
      * provider's own currency — typically USD minor units/cents).
      *
@@ -249,6 +291,7 @@ class SpaceshipClient
             $response = match ($method) {
                 'GET' => $http->get($path, $payload),
                 'POST' => $http->post($path, $payload),
+                'PUT' => $http->put($path, $payload),
                 default => throw new SpaceshipApiException("Unsupported HTTP method: {$method}"),
             };
         } catch (\Throwable $exception) {

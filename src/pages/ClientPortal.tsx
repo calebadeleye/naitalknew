@@ -125,6 +125,7 @@ import { ClientSupportPage } from "../support/ClientSupportPage";
 import { ServiceOrderPage } from "../client/ServiceOrderPage";
 import { CartPage, type CartCheckout } from "../client/CartPage";
 import { EmailSetupPanel } from "../client/EmailSetupPanel";
+import { DomainDnsPage } from "../client/DomainDnsPage";
 import { NaitalkCallUsagePage } from "../client/NaitalkCallUsagePage";
 import { addToCart, clearCart, setCartOwner, useCart } from "../client/cart";
 import { WebsiteStatisticsPanel } from "../hosting/WebsiteStatisticsPanel";
@@ -3340,6 +3341,13 @@ export function ClientDomainsPage({
 }) {
   const [domains, setDomains] = useState<DomainRow[] | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [dnsEnabled, setDnsEnabled] = useState(false);
+
+  useEffect(() => {
+    laravelApi<{ enabled: boolean }>("/api/v1/client/dns/status", token)
+      .then((response) => setDnsEnabled(response.enabled === true))
+      .catch(() => setDnsEnabled(false));
+  }, [token]);
 
   const load = React.useCallback(() => {
     laravelApi<{ data: DomainRow[] }>("/api/v1/client/domains", token)
@@ -3539,6 +3547,12 @@ export function ClientDomainsPage({
                     onClick={() => void renewDomain(domain)}
                   >
                     Renew Now
+                  </button>
+                )}
+
+                {dnsEnabled && domain.status === "active" && (
+                  <button type="button" className="btn-outline justify-center !text-[11px]" onClick={() => navigate(`/client/domains/${domain.id}/dns`)}>
+                    Manage DNS
                   </button>
                 )}
 
@@ -6085,6 +6099,21 @@ export function ClientPortal() {
           onPayWithGateway={handlePayWithGateway}
           onPayByBankTransfer={handlePayByBankTransfer}
         />
+      </ClientPortalShell>
+    );
+  }
+
+  if (route === "domain-dns") {
+    return (
+      <ClientPortalShell
+        dashboard={dashboard}
+        route={route}
+        isVerified={isVerified}
+        navigate={navigate}
+        onLogout={() => void handleClientLogout()}
+        onProfileClick={() => navigate("/client/profile")}
+      >
+        <DomainDnsPage token={clientToken} domainId={domainId} navigate={navigate} toast={toast} />
       </ClientPortalShell>
     );
   }

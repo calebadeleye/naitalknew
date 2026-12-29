@@ -17,6 +17,16 @@ describe("useClientRoute", () => {
     expect(result.current.route).toBe("services-catalog");
   });
 
+  it("parses a domain's DNS page without changing its add-hosting page", () => {
+    setPath("/client/domains/12/dns");
+    const dns = renderHook(() => useClientRoute());
+    expect(dns.result.current).toMatchObject({ route: "domain-dns", domainId: 12 });
+
+    setPath("/client/domains/12");
+    const detail = renderHook(() => useClientRoute());
+    expect(detail.result.current).toMatchObject({ route: "domain-detail", domainId: 12 });
+  });
+
   it("defaults to login for unknown or root client paths", () => {
     setPath("/client/something-unknown");
     const { result } = renderHook(() => useClientRoute());
