@@ -126,7 +126,7 @@ export function WebHostingPage() {
       <MarketingHero
         eyebrow="Web Hosting"
         title="Reliable Web Hosting in Nigeria"
-        subtitle="Fast, secure, and supported hosting for small and medium businesses — with SSL, professional email and backups included, and no technical stress on you."
+        subtitle="Fast, secure, and supported hosting for small and medium businesses — with professional email and backups included, and no technical stress on you."
         ctaLabel="View Website Care Plans"
         ctaHref="/website-care-plans"
         secondaryLabel="Start Your Website"
@@ -153,7 +153,7 @@ export function WebHostingPage() {
           </div>
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              [ShieldCheck, "Website security", "SSL and security protection included, so your site and your customers stay safe."],
+              [ShieldCheck, "Website security", "Security protection for your website, with SSL certificates available to order."],
               [Mail, "Professional email", "Unlimited professional business email accounts on your own domain, included on every plan."],
               [RefreshCw, "Automatic backups", "Regular backups mean your website can always be restored if something goes wrong."],
               [Headphones, "Real support", "Reach a real person by WhatsApp or support ticket whenever you need help."],

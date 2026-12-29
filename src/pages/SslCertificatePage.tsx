@@ -33,7 +33,7 @@ const FAQS = [
   { question: "Do I need to host my website with NAI TALK?", answer: "No. You can order SSL on its own. After you order, our team reaches out to set it up with you, wherever your website is hosted." },
   { question: "How is it set up?", answer: "We do it with you. Once your payment is confirmed we reach out by email and through a support ticket in your client area, find out how your website is hosted, and install the certificate for you." },
   { question: "How long does it take?", answer: "We reach out after your payment is confirmed. Once we have the access we need to your website, setup is usually quick." },
-  { question: "Is SSL included with NAI TALK hosting?", answer: "Websites hosted on NAI TALK Website Care plans include SSL. This stand-alone SSL is for websites that don't have it yet, or are hosted elsewhere." },
+  { question: "Is SSL included with NAI TALK hosting?", answer: "SSL is ordered separately from hosting, and you can add it to the same order. If your website with us already has SSL, you keep it and don't need to order it again." },
   { question: "What happens after a year?", answer: "The certificate covers one year. To keep the padlock after that, order it again or contact us and we'll renew it for you." },
 ];
 

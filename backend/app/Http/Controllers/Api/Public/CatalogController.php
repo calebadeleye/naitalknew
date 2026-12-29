@@ -8,6 +8,7 @@ use App\Models\HostingPlan;
 use App\Models\ServiceOffering;
 use App\Services\Billing\VatCalculator;
 use App\Services\Billing\Money;
+use App\Services\Ssl\FreeSsl;
 use Illuminate\Http\Request;
 
 class CatalogController extends Controller
@@ -50,7 +51,7 @@ class CatalogController extends Controller
                 'is_recommended' => $plan->is_recommended,
                 'cta_label' => $plan->cta_label ?: 'Choose plan',
                 'sort_order' => $plan->sort_order,
-                'public_features' => $plan->public_features ?? [],
+                'public_features' => FreeSsl::planFeatures($plan->public_features),
             ]);
     }
 

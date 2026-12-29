@@ -35,7 +35,7 @@ export const pageSeoConfig = {
   },
   "/web-hosting": {
     title: "Reliable Web Hosting in Nigeria | NAI TALK",
-    description: "Fast, secure, and supported hosting for small and medium businesses — with SSL, email and backups included.",
+    description: "Fast, secure, and supported hosting for small and medium businesses — with email and backups included.",
   },
   "/website-care-plans": {
     title: "Website Care Plans for Growing Businesses | NAI TALK",

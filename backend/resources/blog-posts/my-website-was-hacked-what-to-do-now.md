@@ -111,7 +111,7 @@ The single biggest difference between websites that get hacked and ones that do 
 
 Our **[Website Care Plans](/website-care-plans)** are built for exactly this: keeping your website online, secure, backed up and supported, so you do not have to think about servers or plugins.
 
-- **Starter Website Care (₦25,000 a year):** hosting for one website, SSL, unlimited business email, **weekly backups**, website recovery support and basic technical support.
+- **Starter Website Care (₦25,000 a year):** hosting for one website, unlimited business email, **weekly backups**, website recovery support and basic technical support.
 - **Business Website Care (₦60,000 a year):** two websites, regular backups, **security monitoring**, website health checks, priority support and minor updates.
 - **Professional (₦100,000 a year) and Premium (₦180,000 a year):** more websites and storage, **daily or frequent backups**, security monitoring or reviews, performance monitoring and website migration help.
 

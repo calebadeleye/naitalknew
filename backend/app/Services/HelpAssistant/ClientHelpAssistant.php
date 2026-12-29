@@ -39,7 +39,7 @@ class ClientHelpAssistant
   - Email Accounts: create, edit and delete business email accounts (mailboxes).
   - Databases: create MySQL databases and reset their passwords.
   - SSH/SFTP: create SSH/SFTP accounts for uploading files.
-  - Website: turn PHP on or off, set up SSL (a free certificate or your own) and an optional reverse proxy.
+  - Website: turn PHP on or off, see whether SSL is active, order an SSL certificate or install your own and an optional reverse proxy.
   - Software: one-click installs of supported apps.
 MAP;
 

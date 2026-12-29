@@ -345,7 +345,7 @@ const DEFAULT_POST_CTA: PostCta = {
 const POST_CTAS: Record<string, PostCta> = {
   "my-website-was-hacked-what-to-do-now": {
     title: "Want your website online, secure and backed up?",
-    text: "Website Care Plans from ₦25,000 a year: hosting, SSL, backups and recovery support. Hacked right now? Contact us.",
+    text: "Website Care Plans from ₦25,000 a year: hosting, backups and recovery support. Hacked right now? Contact us.",
     primary: { label: "See Website Care Plans", href: "/website-care-plans" },
     secondary: { label: "Get Help Now", href: "/contact" },
   },

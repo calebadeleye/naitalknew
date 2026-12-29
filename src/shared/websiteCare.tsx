@@ -6,7 +6,7 @@ export const UNLIMITED_EMAIL_ACCOUNTS = 9999;
 
 export const WEBSITE_CARE_HEADLINE = "Reliable Hosting. Unlimited Business Email. Expert Support.";
 export const WEBSITE_CARE_SUBTEXT =
-  "Keep your business online with reliable hosting, unlimited professional business email, SSL, backups and technical support from NAI TALK.";
+  "Keep your business online with reliable hosting, unlimited professional business email, backups and technical support from NAI TALK.";
 export const EMAIL_FAIR_USE_NOTE =
   "Unlimited email accounts. Storage is subject to your plan's allocated resources and fair-use/server policies.";
 

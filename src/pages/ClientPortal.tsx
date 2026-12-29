@@ -369,7 +369,7 @@ export type FileManagerEntry = {
 
 export type WebsiteSettings = {
   php: { enabled: boolean };
-  ssl: { enabled: boolean; mode: "free" | "custom" | null; active: boolean; domain: string | null };
+  ssl: { enabled: boolean; mode: "free" | "custom" | null; active: boolean; domain: string | null; free_available?: boolean; free_paused?: boolean };
   proxy: {
     enabled: boolean;
     port: number | null;
@@ -660,10 +660,13 @@ export function HostingManagePanel({
     void runWebsiteAction(`${base}/website/php`, { method: "PUT", body: JSON.stringify({ enabled }) }, enabled ? "PHP turned on." : "PHP turned off.");
 
   const handleEnableFreeSsl = () =>
-    void runWebsiteAction(`${base}/website/ssl/free`, { method: "POST" }, "Free SSL requested. It can take a few minutes to activate.");
+    void runWebsiteAction(`${base}/website/ssl/free`, { method: "POST" }, "SSL requested. It can take a few minutes to activate.");
 
-  const handleDisableSsl = () =>
+  const handleDisableSsl = () => {
+    const { mode, free_paused: freePaused } = websiteSettings?.ssl ?? {};
+    if (mode === "free" && freePaused && !window.confirm("Free SSL is no longer available, so you won't be able to turn this certificate back on yourself. Turn SSL off anyway?")) return;
     void runWebsiteAction(`${base}/website/ssl`, { method: "DELETE" }, "SSL turned off.");
+  };
 
   const handleInstallCustomSsl = () => {
     if (!customSslCert.trim() || !customSslKey.trim()) {
@@ -1558,9 +1561,9 @@ export function HostingManagePanel({
                       <p>SSL Certificate</p>
                       <small className="block text-white/48">
                         {websiteSettings.ssl.active
-                          ? `Your website is secured with ${websiteSettings.ssl.mode === "custom" ? "a custom SSL certificate" : "a free SSL certificate"}.`
+                          ? `Your website is secured with ${websiteSettings.ssl.mode === "custom" ? "a custom SSL certificate" : "an SSL certificate"}.`
                           : websiteSettings.ssl.mode === "free"
-                            ? "Your free SSL certificate has been requested and is being activated. This usually takes a few minutes — check back shortly."
+                            ? "Your SSL certificate has been requested and is being activated. This usually takes a few minutes — check back shortly."
                             : "Your website does not have a working SSL certificate yet. Visitors will see a security warning until this is activated."}
                       </small>
                     </div>
@@ -1571,10 +1574,20 @@ export function HostingManagePanel({
 
                   {!websiteSettings.ssl.active && (
                     <div className="rounded-lg border border-white/10 bg-black/20 p-4">
-                      <button type="button" className="btn-primary" disabled={isSavingWebsite} onClick={handleEnableFreeSsl}>
-                        <ShieldCheck className="h-4 w-4" />
-                        Activate Free SSL
-                      </button>
+                      {websiteSettings.ssl.free_available ? (
+                        <button type="button" className="btn-primary" disabled={isSavingWebsite} onClick={handleEnableFreeSsl}>
+                          <ShieldCheck className="h-4 w-4" />
+                          {websiteSettings.ssl.free_paused ? "Activate SSL" : "Activate Free SSL"}
+                        </button>
+                      ) : (
+                        <>
+                          <a href="/ssl-certificate" className="btn-primary w-fit">
+                            <ShieldCheck className="h-4 w-4" />
+                            Order SSL Certificate
+                          </a>
+                          <p className="mt-3 text-sm text-white/60">Already ordered SSL? Our team will set it up for you and let you know when it's ready.</p>
+                        </>
+                      )}
                       <p className="mt-4 text-xs font-black uppercase text-white/50">Or install your own SSL certificate</p>
                       <div className="mt-3 grid gap-3">
                         <label className="admin-field">
@@ -6304,7 +6317,7 @@ export function ClientPortal() {
           <ShieldCheck className="h-5 w-5 shrink-0" />
           <span className="flex-1">
             <strong className="font-black">SSL is not active</strong> for {sslPendingServices[0].primary_domain || sslPendingServices[0].service_number} —
-            visitors may see a security warning. Click to activate it.
+            visitors may see a security warning. Click to fix it.
           </span>
           <ArrowRight className="h-4 w-4 shrink-0" />
         </button>
@@ -6316,7 +6329,7 @@ export function ClientPortal() {
             <ShieldCheck className="h-5 w-5 shrink-0" />
             <span>
               <strong className="font-black">SSL is not active on {sslPendingServices.length} of your websites</strong> — visitors may see a security
-              warning. Choose a website to activate it:
+              warning. Choose a website to fix it:
             </span>
           </p>
           <div className="mt-3 flex flex-wrap gap-2 pl-8">

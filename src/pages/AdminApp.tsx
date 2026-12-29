@@ -3878,6 +3878,54 @@ const SSL_STATUS_PILL_CLASS: Record<AdminSslCertificateRow["status"], string> = 
   unchecked: "status-pill",
 };
 
+/** Lets clients activate free SSL themselves, or pauses it so SSL is only sold as a paid service. */
+function FreeSslSwitch({ adminToken }: { adminToken: string }) {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    laravelApi<{ enabled: boolean }>("/api/v1/admin/settings/free-ssl", adminToken)
+      .then((setting) => setEnabled(setting.enabled))
+      .catch(() => setError("Could not load the free SSL setting."));
+  }, [adminToken]);
+
+  const toggle = async () => {
+    setIsSaving(true);
+    setError(null);
+    try {
+      const saved = await laravelApi<{ enabled: boolean }>("/api/v1/admin/settings/free-ssl", adminToken, {
+        method: "PUT",
+        body: JSON.stringify({ enabled: !enabled }),
+      });
+      setEnabled(saved.enabled);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not save the free SSL setting.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="mt-5 flex flex-col gap-4 rounded-lg border border-white/10 bg-black/20 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <p className="font-black text-white">Free SSL for clients{enabled === null ? "" : enabled ? " is on" : " is paused"}</p>
+        <p className="mt-1 max-w-2xl text-sm text-white/55">
+          {enabled
+            ? "Clients can activate free SSL themselves, and the plans list SSL as included."
+            : "Clients are asked to order SSL instead, and the plans don't list it. Websites that already have SSL keep it and go on renewing. To set up a paid order, open the client, click Enter as Client, and activate SSL on the Website tab."}
+        </p>
+        {error && <p className="mt-2 text-sm font-bold text-red-300">{error}</p>}
+      </div>
+      {enabled !== null && (
+        <button type="button" className="btn-outline shrink-0 justify-center" disabled={isSaving} onClick={() => void toggle()}>
+          {isSaving ? "Saving..." : enabled ? "Pause free SSL" : "Turn free SSL on"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function AdminSslCertificatesPage({ adminToken }: { adminToken: string }) {
   const [rows, setRows] = useState<AdminSslCertificateRow[] | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -3927,6 +3975,8 @@ export function AdminSslCertificatesPage({ adminToken }: { adminToken: string })
           {isRefreshing ? "Queuing..." : "Recheck All Sites"}
         </button>
       </div>
+
+      <FreeSslSwitch adminToken={adminToken} />
 
       {notice && <p className="mt-4 text-sm font-bold text-primary">{notice}</p>}
 

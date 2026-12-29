@@ -208,7 +208,6 @@ export const fallbackHostingPlans: HostingPlanCard[] = [
     badge: null,
     ctaLabel: "Get Starter",
     features: [
-      "SSL certificate",
       "Website hosting",
       "Weekly backups",
       "Basic technical support",
@@ -228,7 +227,6 @@ export const fallbackHostingPlans: HostingPlanCard[] = [
     badge: "Most Popular",
     ctaLabel: "Choose Business",
     features: [
-      "SSL certificate",
       "Regular backups",
       "Security monitoring",
       "Website health checks",
@@ -249,7 +247,6 @@ export const fallbackHostingPlans: HostingPlanCard[] = [
     badge: null,
     ctaLabel: "Get Professional",
     features: [
-      "SSL certificate",
       "Daily backups",
       "Security monitoring",
       "Website health checks",
@@ -270,7 +267,6 @@ export const fallbackHostingPlans: HostingPlanCard[] = [
     badge: null,
     ctaLabel: "Get Premium",
     features: [
-      "SSL certificate",
       "Frequent backups",
       "Security reviews",
       "Performance monitoring",
@@ -428,7 +424,7 @@ export function Hero({ logo }: { logo: LogoImage }) {
           <div className="mt-9 grid gap-4 sm:grid-cols-3">
             {[
               ["Reliable hosting", "99.9% uptime, every day"],
-              ["Secure by default", "Free SSL & backups included"],
+              ["Secure by default", "Regular backups included"],
               ["Support you can trust", "We are here when you need us"],
             ].map(([title, description]) => (
               <div className="flex gap-3" key={title}>
@@ -799,7 +795,7 @@ export function HostingSection() {
               focus on running your business instead of worrying about servers.
             </p>
             <div className="mt-5 grid gap-2 text-sm text-white/74 sm:grid-cols-2">
-              {["99.9% uptime guarantee", "Free SSL certificate", "Unlimited business email", "Real support when you need it"].map((item) => (
+              {["99.9% uptime guarantee", "Regular website backups", "Unlimited business email", "Real support when you need it"].map((item) => (
                 <div key={item} className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-primary" />
                   {item}

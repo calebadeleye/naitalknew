@@ -32,6 +32,7 @@ use App\Http\Controllers\Api\Admin\RecordsController;
 use App\Http\Controllers\Api\Admin\ServiceOfferingController as AdminServiceOfferingController;
 use App\Http\Controllers\Api\Admin\ServicesDashboardController;
 use App\Http\Controllers\Api\Admin\ServiceStatusController;
+use App\Http\Controllers\Api\Admin\FreeSslSettingController;
 use App\Http\Controllers\Api\Admin\SslCertificateController;
 use App\Http\Controllers\Api\Admin\SupportTicketController as AdminSupportTicketController;
 use App\Http\Controllers\Api\Admin\WebsiteQuoteController as AdminWebsiteQuoteController;
@@ -413,6 +414,8 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/billing/renewals-overview', [ChurnAnalyticsController::class, 'overview']);
             Route::get('/ssl-certificates', [SslCertificateController::class, 'index']);
             Route::post('/ssl-certificates/refresh', [SslCertificateController::class, 'refresh']);
+            Route::get('/settings/free-ssl', [FreeSslSettingController::class, 'show']);
+            Route::put('/settings/free-ssl', [FreeSslSettingController::class, 'update']);
             Route::get('/settings/billing', [AdminBillingSettingsController::class, 'show']);
             Route::put('/settings/billing', [AdminBillingSettingsController::class, 'update']);
             Route::get('/settings/payment-methods', [AdminPaymentMethodsController::class, 'show']);

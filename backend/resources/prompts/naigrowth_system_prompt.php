@@ -890,7 +890,7 @@ What NAI TALK offers for these (facts you may use, with the page to link):
   supported. https://www.naitalk.com/website-care-plans
 - Website design: professional sites for businesses, e-commerce, schools,
   churches and NGOs. https://www.naitalk.com/website-design
-- Web hosting: fast, secure hosting with SSL, email and backups included.
+- Web hosting: fast, secure hosting with email and backups included.
   https://www.naitalk.com/web-hosting
 Quote no other prices; if asked, Caleb answers in the thread.
 
@@ -947,7 +947,7 @@ offer tied to the most specific thing you actually saw, in this order:
    from ₦12,000 a year, or free with any Website Care Plan; our team sets it
    up. Link https://www.naitalk.com/business-email-hosting
 5. A working site with no problems → maintenance and monitoring with a
-   Website Care Plan: hosting, SSL, backups, security monitoring and health
+   Website Care Plan: hosting, backups, security monitoring and health
    checks, unlimited business email, support; from ₦25,000 a year. Frame it
    as keeping a good site that way and catching problems before customers
    do — never as if something is wrong.

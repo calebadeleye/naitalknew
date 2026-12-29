@@ -109,7 +109,7 @@ If you need a new website, our **[website design](/website-design)** service bui
 We help businesses take back control, whoever built their website:
 
 - **[Domain transfer](/domain-transfer)** into an account you own, with renewal reminders and auto-renewal so it never lapses.
-- **[Website Care Plans](/website-care-plans)** from ₦25,000 a year, with hosting, SSL, unlimited business email, backups, technical support and website recovery support, managed by a team rather than one person.
+- **[Website Care Plans](/website-care-plans)** from ₦25,000 a year, with hosting, unlimited business email, backups, technical support and website recovery support, managed by a team rather than one person.
 - **Help working out what you have.** **[Contact us](/contact)** with your website address and we will help you find out where your domain and hosting are and what to do next.
 
 ## Frequently Asked Questions

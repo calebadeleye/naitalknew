@@ -35,7 +35,7 @@ class NoServiceFollowUp extends Notification
             ->greeting(self::greetingFor((string) ($this->client->user?->name ?? '')))
             ->line('Thank you for creating an account with NAI TALK. We noticed you haven’t set up a service yet, so we wanted to check in and make getting started easy.')
             ->line("Here’s what we can do for {$company}:")
-            ->line("**[Website hosting and care]({$site}/web-hosting):** we host, secure and back up your website, with SSL included. Plans from ₦25,000 a year.")
+            ->line("**[Website hosting and care]({$site}/web-hosting):** we host, secure and back up your website. Plans from ₦25,000 a year.")
             ->line("**[Business email]({$site}/business-email-hosting):** professional addresses like you@yourcompany.com, from ₦12,000 a year.")
             ->line("**[Domain names]({$site}/domain-registration):** register a .com, .ng or .com.ng name, or transfer one you already own.")
             ->line("**[Website design]({$site}/website-design):** we design and build your website, then keep it running for you.")

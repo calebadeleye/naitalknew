@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Jobs\ProvisionHostingServiceJob;
 use App\Jobs\SyncIspConfigHostingServicesJob;
+use App\Models\AppSetting;
 use App\Models\HostingService;
 use App\Models\User;
 use App\Services\Ssl\FakeCertificateChecker;
+use App\Services\Ssl\FreeSsl;
 use Illuminate\Support\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -17,6 +19,13 @@ use Tests\TestCase;
 class WebsiteSettingsTest extends TestCase
 {
     use CreatesHostingFixtures, FakesIspConfig, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // These tests cover SSL with free certificates on offer; see FreeSslPauseTest for when they're paused.
+        AppSetting::put(FreeSsl::SETTING_KEY, true);
+    }
 
     private function fakeCertificateChecker(): FakeCertificateChecker
     {

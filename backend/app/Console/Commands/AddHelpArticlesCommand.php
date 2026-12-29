@@ -56,8 +56,8 @@ class AddHelpArticlesCommand extends Command
             'group' => 'Website Management',
             'title' => 'How to Set Up SSL and PHP for Your Website',
             'slug' => 'how-to-set-up-ssl-and-php',
-            'summary' => 'Turn on HTTPS with a free SSL certificate or your own, and switch PHP on or off.',
-            'content' => "Open your hosting service from the Dashboard and go to the Website tab.\n\nSSL: click Activate Free SSL to secure your website with HTTPS. It can take a few minutes to become active, and your domain must already point to your NAI TALK hosting. If you have your own certificate, paste the certificate, private key and (optionally) CA bundle under \"Or install your own SSL certificate\" and click Install Certificate. Turn Off SSL removes it.\n\nPHP: use Turn On or Turn Off. PHP must be on to run WordPress or any other PHP application.\n\nReverse Proxy (Advanced) forwards your website to an application running on a port you specify — only use it if your developer asks you to.",
+            'summary' => 'Turn on HTTPS with an SSL certificate, and switch PHP on or off.',
+            'content' => "Open your hosting service from the Dashboard and go to the Website tab.\n\nSSL: if your website doesn't have SSL yet, click Order SSL Certificate. Once you've paid, our team sets it up for you. Your domain must already point to your NAI TALK hosting. If you have your own certificate, paste the certificate, private key and (optionally) CA bundle under \"Or install your own SSL certificate\" and click Install Certificate. Turn Off SSL removes it.\n\nPHP: use Turn On or Turn Off. PHP must be on to run WordPress or any other PHP application.\n\nReverse Proxy (Advanced) forwards your website to an application running on a port you specify — only use it if your developer asks you to.",
         ],
         [
             'group' => 'Domains & DNS',

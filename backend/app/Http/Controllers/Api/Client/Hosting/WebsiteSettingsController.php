@@ -9,6 +9,7 @@ use App\Models\ProvisioningLog;
 use App\Services\Ispconfig\Exceptions\IspConfigApiException;
 use App\Services\Ispconfig\IpBlockList;
 use App\Services\Ispconfig\WebsiteSettingsService;
+use App\Services\Ssl\FreeSsl;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -42,6 +43,12 @@ class WebsiteSettingsController extends Controller
     public function enableFreeSsl(Request $request, HostingService $service, WebsiteSettingsService $settings)
     {
         $this->authorize('manage', $service);
+
+        abort_unless(
+            FreeSsl::canRequest($service, $this->isAdminViewingAsClient()),
+            422,
+            'SSL is now ordered separately. Order an SSL certificate and our team will set it up for you.',
+        );
 
         $result = $this->attempt($service, fn () => $settings->enableFreeSsl($service), 'enable_free_ssl', $request);
 
@@ -121,7 +128,7 @@ class WebsiteSettingsController extends Controller
         $payload = $request->validate(['ip' => ['required', 'string', 'max:64'], 'note' => ['nullable', 'string', 'max:120']]);
         $ip = IpBlockList::normalize($payload['ip']);
         // An admin acting from "view as client" uses an impersonation token.
-        $addedBy = $request->user()->currentAccessToken()?->name === 'admin-impersonation' ? 'admin' : 'client';
+        $addedBy = $this->isAdminViewingAsClient() ? 'admin' : 'client';
 
         $service->forceFill(['blocked_ips' => IpBlockList::withEntry($service->blocked_ips ?? [], $ip, $payload['note'] ?? null, $addedBy)])->save();
 
@@ -186,6 +193,15 @@ class WebsiteSettingsController extends Controller
             ]);
         }
 
+        // Tells the dashboard whether to offer the free certificate at all.
+        $result['ssl']['free_available'] = FreeSsl::canRequest($service->refresh(), $this->isAdminViewingAsClient());
+        $result['ssl']['free_paused'] = ! FreeSsl::isEnabled();
+
         return $result;
+    }
+
+    private function isAdminViewingAsClient(): bool
+    {
+        return request()->user()?->currentAccessToken()?->name === 'admin-impersonation';
     }
 }

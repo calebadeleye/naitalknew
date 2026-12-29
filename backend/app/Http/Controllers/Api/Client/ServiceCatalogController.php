@@ -7,6 +7,7 @@ use App\Models\HostingAddOn;
 use App\Models\HostingPlan;
 use App\Models\ServiceOffering;
 use App\Services\Billing\Money;
+use App\Services\Ssl\FreeSsl;
 
 class ServiceCatalogController extends Controller
 {
@@ -22,7 +23,7 @@ class ServiceCatalogController extends Controller
                 'slug' => $plan->slug,
                 'category' => $plan->isEmailOnly() ? 'email' : 'hosting',
                 'short_description' => $plan->short_description,
-                'benefits' => $plan->public_features ?? [],
+                'benefits' => FreeSsl::planFeatures($plan->public_features),
                 // Website Care plans are sold per year (the monthly figure is only
                 // the yearly price divided by 12), so lead with what is actually billed.
                 'starting_price' => Money::naira($plan->annual_price_kobo > 0 ? $plan->annual_price_kobo : $plan->monthly_price_kobo),

@@ -92,7 +92,7 @@ Our **[SSL Certificate service](/ssl-certificate)** is made for business owners 
 - **We do the setup with you.** After you pay by card, bank transfer or wallet, our team contacts you by email and through a support ticket in your client area, finds out how your website is hosted, installs the certificate and switches your website to HTTPS.
 - **You see the padlock** and the "Not secure" warning disappears.
 
-If you would rather never think about certificates, renewals and server settings again, our **[Website Care Plans](/website-care-plans)** include SSL along with hosting, backups and support, so your website stays online and secure while you run your business.
+If you would rather never think about backups, updates and server settings again, our **[Website Care Plans](/website-care-plans)** cover hosting, backups and support, and you can add an SSL certificate to the same order.
 
 ## Other Problems That Look Like an SSL Problem
 
@@ -126,7 +126,7 @@ We reach out after your payment is confirmed. Once we have the access we need to
 
 ### What happens when the year is over?
 
-The certificate covers one year. To keep the padlock after that, order it again or contact us and we will renew it for you. Websites on our Website Care Plans have SSL included.
+The certificate covers one year. To keep the padlock after that, order it again or contact us and we will renew it for you.
 
 ## Get Rid of "Not Secure" This Week
 
