@@ -7,6 +7,7 @@ use App\Http\Resources\AdminDomainOrderResource;
 use App\Http\Resources\AdminDomainResource;
 use App\Http\Resources\AdminDomainTransferResource;
 use App\Http\Resources\AdminInvoiceResource;
+use App\Http\Resources\AdminOrderResource;
 use App\Http\Resources\AdminPaymentResource;
 use App\Models\AuditLog;
 use App\Models\Client;
@@ -103,13 +104,15 @@ class RecordsController extends Controller
 
     public function orders(Request $request)
     {
-        return Order::query()
-            ->with(['client.user', 'items'])
-            ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))
-            ->when($request->filled('billing_cycle'), fn ($query) => $query->where('billing_cycle', $request->string('billing_cycle')))
-            ->latest()
-            ->paginate(20)
-            ->withQueryString();
+        return AdminOrderResource::collection(
+            Order::query()
+                ->with(['client.user', 'items', 'hostingServices', 'domainOrders'])
+                ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))
+                ->when($request->filled('billing_cycle'), fn ($query) => $query->where('billing_cycle', $request->string('billing_cycle')))
+                ->latest()
+                ->paginate(20)
+                ->withQueryString()
+        );
     }
 
     public function services(Request $request)
@@ -258,7 +261,7 @@ class RecordsController extends Controller
     {
         return AdminDomainOrderResource::collection(
             DomainOrder::query()
-                ->with(['client.user', 'invoice'])
+                ->with(['client.user', 'invoice', 'order'])
                 ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))
                 ->when($request->filled('order_type'), fn ($query) => $query->where('order_type', $request->string('order_type')))
                 ->when($request->filled('client_id'), fn ($query) => $query->where('client_id', $request->integer('client_id')))

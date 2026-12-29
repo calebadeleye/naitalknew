@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\Admin\NaiGrowthSocialAccountController;
 use App\Http\Controllers\Api\Admin\PageSeoMetadataController;
 use App\Http\Controllers\Api\Admin\PaymentMethodsController as AdminPaymentMethodsController;
 use App\Http\Controllers\Api\Admin\ProvisioningController;
+use App\Http\Controllers\Api\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Api\Admin\RecordsController;
 use App\Http\Controllers\Api\Admin\ServiceOfferingController as AdminServiceOfferingController;
 use App\Http\Controllers\Api\Admin\ServicesDashboardController;
@@ -443,6 +444,7 @@ Route::prefix('v1')->group(function (): void {
             Route::put('/service-offerings/{serviceOffering}', [AdminServiceOfferingController::class, 'update']);
             Route::delete('/service-offerings/{serviceOffering}', [AdminServiceOfferingController::class, 'destroy']);
             Route::get('/orders', [RecordsController::class, 'orders']);
+            Route::post('/orders/{order:order_number}/cancel', [AdminOrderController::class, 'cancel']);
             Route::get('/services', [RecordsController::class, 'services']);
             Route::get('/services/grouped', [ServicesDashboardController::class, 'grouped']);
             Route::get('/server-capacity', [ServicesDashboardController::class, 'capacity']);

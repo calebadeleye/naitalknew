@@ -2311,7 +2311,8 @@ export function ClientInvoicePage({
     );
   }
 
-  const isPaid = invoice.status === "paid";
+  // Nothing left to pay: settled, or cancelled before it was.
+  const isClosed = invoice.status === "paid" || invoice.status === "cancelled";
   const statusPillClass =
     invoice.status === "paid" ? "status-pill paid" : invoice.status === "partially_paid" ? "status-pill pending" : "status-pill failed";
 
@@ -2380,7 +2381,7 @@ export function ClientInvoicePage({
           )}
         </div>
 
-        {!isPaid && (
+        {!isClosed && (
           <div className="relative border-b border-white/10 p-6">
             {hasDismissedBankTransfer || (!bankTransferInfo && !invoice.bank_transfer_status) ? (
               <div className="sm:max-w-sm">
@@ -6196,7 +6197,7 @@ export function ClientPortal() {
           <h2 className="text-2xl font-black text-white">Orders &amp; Invoices</h2>
           <div className="mt-5 grid gap-3">
             {(orders || []).map((order) => {
-              const isUnpaid = order.invoice && order.invoice.status !== "paid";
+              const isUnpaid = order.invoice && order.invoice.status !== "paid" && order.invoice.status !== "cancelled";
 
               return (
                 <div
@@ -6211,7 +6212,7 @@ export function ClientPortal() {
                       <small>{order.items.map((item) => item.description).join(", ")}</small>
                       {order.invoice && <small className="block text-white/40">Invoice {order.invoice.invoice_number}</small>}
                     </div>
-                    <span className={isUnpaid ? "status-pill failed" : "status-pill paid"}>{order.invoice?.status || order.status}</span>
+                    <span className={order.invoice?.status === "cancelled" ? "status-pill pending" : isUnpaid ? "status-pill failed" : "status-pill paid"}>{order.invoice?.status || order.status}</span>
                     <strong>{order.total}</strong>
                     {isUnpaid && order.invoice && (
                       <button
@@ -6240,7 +6241,7 @@ export function ClientPortal() {
           <p className="mt-1 text-sm text-white/50">Every invoice on your account, including ones sent to you directly by NAI TALK.</p>
           <div className="mt-5 grid gap-3">
             {(invoices || []).map((invoice) => {
-              const isUnpaid = invoice.status !== "paid";
+              const isUnpaid = invoice.status !== "paid" && invoice.status !== "cancelled";
 
               return (
                 <div
@@ -6258,7 +6259,7 @@ export function ClientPortal() {
                         {isUnpaid && invoice.amount_paid_kobo > 0 ? ` • ${invoice.outstanding} still owed` : ""}
                       </small>
                     </div>
-                    <span className={isUnpaid ? "status-pill failed" : "status-pill paid"}>{invoice.status.replace("_", " ")}</span>
+                    <span className={invoice.status === "cancelled" ? "status-pill pending" : isUnpaid ? "status-pill failed" : "status-pill paid"}>{invoice.status.replace("_", " ")}</span>
                     <strong>{invoice.total}</strong>
                     {isUnpaid && (
                       <button
@@ -6443,7 +6444,7 @@ export function ClientPortal() {
                       <small>Due {invoice.due_at ? formatDate(invoice.due_at) : "—"}</small>
                     </div>
                     <span className={invoice.status === "paid" ? "status-pill paid" : "status-pill failed"}>
-                      {invoice.status !== "paid" && isPastDate(invoice.due_at) ? "Overdue" : formatStatusLabel(invoice.status)}
+                      {invoice.status !== "paid" && invoice.status !== "cancelled" && isPastDate(invoice.due_at) ? "Overdue" : formatStatusLabel(invoice.status)}
                     </span>
                     <strong>{invoice.total}</strong>
                   </button>

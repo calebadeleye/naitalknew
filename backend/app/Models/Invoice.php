@@ -54,6 +54,10 @@ class Invoice extends Model
      */
     public function payableKobo(): int
     {
+        if ($this->status === 'cancelled') {
+            return 0;
+        }
+
         return (int) ($this->outstanding_amount_kobo ?: max($this->total_kobo - $this->amount_paid_kobo, 0));
     }
 

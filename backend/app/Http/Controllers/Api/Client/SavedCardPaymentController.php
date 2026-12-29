@@ -28,6 +28,7 @@ class SavedCardPaymentController extends Controller
         abort_if(! $client, 404, 'Client profile not found.');
         abort_if($invoice->client_id !== $client->id, 403, 'This invoice does not belong to your account.');
         abort_if($invoice->status === 'paid', 422, 'This invoice has already been paid.');
+        abort_if($invoice->status === 'cancelled', 422, 'This invoice has been cancelled.');
         abort_if($paymentMethod->client_id !== $client->id, 403, 'This payment method does not belong to your account.');
         abort_if(! $paymentMethod->is_active, 422, 'This payment method is disabled.');
         abort_unless(app(PaymentMethodSettings::class)->isAvailable($paymentMethod->payment_provider), 422, 'Card payments through '.ucfirst($paymentMethod->payment_provider).' are not available at the moment. Please choose another payment method.');

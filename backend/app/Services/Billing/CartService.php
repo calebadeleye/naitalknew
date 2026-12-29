@@ -428,6 +428,8 @@ class CartService
                 'auto_renew' => true,
             ]);
 
+        $domain->reopenForOrder('registration');
+
         $vat = $this->vatCalculator->calculate($priceKobo);
 
         DomainOrder::query()->create([

@@ -28,6 +28,7 @@ class WalletPaymentController extends Controller
         abort_if(! $client, 404, 'Client profile not found.');
         abort_if($invoice->client_id !== $client->id, 403, 'This invoice does not belong to your account.');
         abort_if($invoice->status === 'paid', 422, 'This invoice has already been paid.');
+        abort_if($invoice->status === 'cancelled', 422, 'This invoice has been cancelled.');
 
         $wallet = $walletService->walletFor($client);
         $outstandingKobo = $invoice->outstanding_amount_kobo ?: max($invoice->total_kobo - $invoice->amount_paid_kobo, 0);
