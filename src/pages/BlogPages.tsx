@@ -351,7 +351,7 @@ const POST_CTAS: Record<string, PostCta> = {
   },
   "how-to-avoid-online-shopping-scams-in-nigeria": {
     title: "Buying from someone you don't know?",
-    text: "NaiPay holds the money until you confirm delivery. One 1.5% fee, shared by buyer and seller.",
+    text: "NaiPay holds the money until you confirm delivery. One 2% fee, shared by buyer and seller.",
     primary: { label: "Open NaiPay", href: "https://naipay.naitalk.com" },
     secondary: { label: "How NaiPay Works", href: "/blog/introducing-naipay-escrow-safe-payments-for-nigerian-buyers-and-sellers" },
   },
@@ -399,7 +399,7 @@ const POST_CTAS: Record<string, PostCta> = {
   },
   "introducing-naipay-escrow-safe-payments-for-nigerian-buyers-and-sellers": {
     title: "Buying or selling with someone you don't know?",
-    text: "NaiPay holds the money until delivery is confirmed. One 1.5% fee, shared by buyer and seller.",
+    text: "NaiPay holds the money until delivery is confirmed. One 2% fee, shared by buyer and seller.",
     primary: { label: "Open NaiPay", href: "https://naipay.naitalk.com" },
     secondary: { label: "Talk to Us", href: "/contact" },
   },

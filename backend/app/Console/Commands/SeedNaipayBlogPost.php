@@ -26,7 +26,7 @@ class SeedNaipayBlogPost extends Command
             ['slug' => self::SLUG],
             [
                 'title' => 'Introducing NaiPay: Escrow That Protects Nigerian Buyers and Sellers',
-                'excerpt' => 'NaiPay is an escrow service from NAI TALK. The buyer pays NaiPay, the money is held until the buyer confirms delivery, then it is released to the seller. See how it works, what it costs (1.5%, shared) and how to start.',
+                'excerpt' => 'NaiPay is an escrow service from NAI TALK. The buyer pays NaiPay, the money is held until the buyer confirms delivery, then it is released to the seller. See how it works, what it costs (2%, shared) and how to start.',
                 'content' => $content,
                 'featured_image_url' => $heroImage,
                 'featured_image_meta' => [
@@ -41,7 +41,7 @@ class SeedNaipayBlogPost extends Command
                 'status' => 'published',
                 'published_at' => $existing?->published_at ?? now(),
                 'seo_title' => 'NaiPay Escrow: Safe Payments for Nigerian Buyers and Sellers',
-                'seo_description' => 'Buy and sell online in Nigeria without fear of scams. NaiPay holds the money until the buyer confirms delivery, then pays the seller. One 1.5% fee, shared.',
+                'seo_description' => 'Buy and sell online in Nigeria without fear of scams. NaiPay holds the money until the buyer confirms delivery, then pays the seller. One 2% fee, shared.',
                 'og_image' => $heroImage,
             ],
         );

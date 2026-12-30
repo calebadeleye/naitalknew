@@ -241,10 +241,10 @@ const SHOWCASES: Showcase[] = [
     chip: "NaiPay",
     eyebrow: "NaiPay Escrow",
     title: "Pay safely. Get paid safely.",
-    text: "NaiPay holds the buyer's money until the buyer confirms delivery, so nobody has to trust a stranger first. One 1.5% fee, shared by buyer and seller.",
+    text: "NaiPay holds the buyer's money until the buyer confirms delivery, so nobody has to trust a stranger first. One 2% fee, never more than ₦2,000, shared by buyer and seller.",
     highlights: [
       [ShieldCheck, "Money is held until delivery is confirmed"],
-      [Receipt, "One 1.5% fee, shared by buyer and seller"],
+      [Receipt, "One 2% fee, at most ₦2,000, shared by buyer and seller"],
       [Users, "Made for online buyers and sellers"],
       [CheckCircle2, "Milestone deals for bigger jobs"],
     ],

@@ -91,7 +91,7 @@ It protects honest sellers too. A seller using escrow can prove to strangers tha
 
 If the item does not arrive, is damaged or is not what was shown, the release is paused and real people on the NaiPay team look at the order, the photos and videos, and what both sides say before deciding whether to release the money, refund the buyer or let the order continue.
 
-NaiPay charges **one fee of 1.5% of the item price**, shared 50/50 between buyer and seller by default. Either side can choose to cover all of it. There are no sign-up fees or monthly charges.
+NaiPay charges **one fee of 2% of the item price** (minimum ₦300, maximum ₦2,000), shared 50/50 between buyer and seller by default. Either side can choose to cover all of it. There are no sign-up fees or monthly charges.
 
 Read the full introduction: **[NaiPay: escrow that protects Nigerian buyers and sellers](/blog/introducing-naipay-escrow-safe-payments-for-nigerian-buyers-and-sellers)**.
 
@@ -123,7 +123,7 @@ Yes. Sharing a NaiPay pay link tells buyers their money is protected, which help
 
 ### How much does NaiPay cost?
 
-One fee of 1.5% of the item price, shared equally between buyer and seller by default. Either side can choose to pay all of it.
+One fee of 2% of the item price (minimum ₦300, maximum ₦2,000), shared equally between buyer and seller by default. Either side can choose to pay all of it.
 
 ### I am a seller. How does NaiPay protect me?
 

@@ -53,15 +53,15 @@ Because the money is held the whole time, nobody can disappear with it while the
 
 ## How Much Does NaiPay Cost?
 
-NaiPay charges one simple fee: **1.5% of the item price**. There are no sign-up fees and no monthly charges.
+NaiPay charges one simple fee: **2% of the item price**, never less than ₦300 and never more than ₦2,000. There are no sign-up fees and no monthly charges.
 
 By default, the buyer and seller **share the fee 50/50**. Either side can choose to cover all of it, for example a seller who wants to make buying easy for customers.
 
 Some examples:
 
-- Item price ₦10,000: fee ₦150, or ₦75 each.
-- Item price ₦100,000: fee ₦1,500, or ₦750 each.
-- Item price ₦500,000: fee ₦7,500, or ₦3,750 each.
+- Item price ₦10,000: fee ₦300 (the minimum), or ₦150 each.
+- Item price ₦100,000: fee ₦2,000, or ₦1,000 each.
+- Item price ₦500,000: fee ₦2,000 (the maximum), or ₦1,000 each.
 
 For a few hundred naira, both sides get peace of mind.
 
@@ -108,7 +108,7 @@ The seller can open a dispute, and the NaiPay team will look at the order and de
 
 ### How much is the fee?
 
-1.5% of the item price, shared equally by buyer and seller unless one of them chooses to pay all of it.
+2% of the item price (minimum ₦300, maximum ₦2,000), shared equally by buyer and seller unless one of them chooses to pay all of it.
 
 ### Can I install NaiPay on my phone?
 
