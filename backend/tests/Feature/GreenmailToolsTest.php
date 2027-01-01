@@ -658,6 +658,13 @@ class GreenmailToolsTest extends TestCase
         $checkout = $this->withHeader('X-Greenmail-Token', $token)->postJson('/api/v1/greenmail/campaigns/credits/checkout', ['emails' => 1000, 'gateway' => 'naipay'])
             ->assertOk()->assertJsonPath('url', 'https://naipay.test/pay/x');
         $reference = $checkout->json('reference');
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => $r->method() === 'POST' && $r['buyer_email'] === 'caleb@calebadeleye.com');
+
+        // A connected website names the admin who is paying: NaiPay's code goes to them, the emails still to the domain.
+        $this->withHeader('X-Greenmail-Token', $token)->postJson('/api/v1/greenmail/campaigns/credits/checkout', ['emails' => 1000, 'gateway' => 'naipay', 'pay_email' => 'Admin@Example.com'])->assertOk();
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => $r->method() === 'POST' && $r['buyer_email'] === 'admin@example.com');
+        $this->withHeader('X-Greenmail-Token', $token)->postJson('/api/v1/greenmail/campaigns/credits/checkout', ['emails' => 1000, 'gateway' => 'naipay', 'pay_email' => 'nope'])->assertJsonValidationErrorFor('pay_email');
+
         $this->get('/api/v1/payments/naipay/return?reference='.$reference)->assertRedirectContains('/greenmail?domain=calebadeleye.com&credits=pending');
         $this->assertSame(0, $this->withHeader('X-Greenmail-Token', $token)->getJson('/api/v1/greenmail/campaigns/quota')->json('quota.credits'));
 
