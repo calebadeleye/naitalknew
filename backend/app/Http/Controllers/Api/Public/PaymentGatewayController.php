@@ -202,19 +202,22 @@ class PaymentGatewayController extends Controller
             return null;
         }
 
+        // Already settled: a repeat webhook or callback has nothing left to do,
+        // and a failed re-check must never undo a completed payment.
+        if ($payment->reconciled_at !== null) {
+            return $payment;
+        }
+
         try {
             $result = $verify();
         } catch (PaymentGatewayException $exception) {
             Log::warning('Payment gateway verification failed.', ['reference' => $reference, 'error' => $exception->getMessage()]);
-            $payment->forceFill(['status' => 'failed', 'gateway_payload' => ['error' => $exception->getMessage()]])->save();
 
-            return $payment->fresh();
+            return $this->markFailed($payment, ['error' => $exception->getMessage()]);
         }
 
         if (! $result['successful']) {
-            $payment->forceFill(['status' => 'failed', 'gateway_payload' => $result['raw'] ?? []])->save();
-
-            return $payment->fresh();
+            return $this->markFailed($payment, $result['raw'] ?? []);
         }
 
         if ($payment->purpose === 'greenmail_credits') {
@@ -277,6 +280,26 @@ class PaymentGatewayController extends Controller
         $savedCards->captureFromGatewayPayload($payment->client, $gateway, $result['raw']);
 
         return $payment->fresh();
+    }
+
+    /**
+     * Marks a payment failed for now. A later webhook or callback may still find
+     * it paid, so keep what was being bought (greenmail_credits) and what the
+     * gateway was asked to charge (charge): settling needs both. A payment
+     * settled by another request in the meantime is left alone.
+     */
+    private function markFailed(Payment $payment, array $payload): Payment
+    {
+        return DB::transaction(function () use ($payment, $payload) {
+            $payment = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+
+            if ($payment->reconciled_at === null) {
+                $keep = array_intersect_key((array) $payment->gateway_payload, ['greenmail_credits' => true, 'charge' => true]);
+                $payment->forceFill(['status' => 'failed', 'gateway_payload' => $keep + $payload])->save();
+            }
+
+            return $payment;
+        });
     }
 
     /**
