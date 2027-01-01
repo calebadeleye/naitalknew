@@ -32,9 +32,14 @@ class CampaignCreditController extends Controller
         $data = $request->validate([
             'emails' => ['required', 'integer', 'in:'.$packs->keys()->implode(',')],
             'gateway' => ['nullable', 'in:paystack,flutterwave,naipay'],
+            // Who is paying, when that isn't the mailbox: a website connected to a
+            // "noreply" mailbox sends its signed-in admin's email, so the payment
+            // page's code and receipt reach a person.
+            'pay_email' => ['nullable', 'email:rfc', 'max:120'],
         ]);
 
         $owner = $this->owner($request);
+        $payer = Str::lower($data['pay_email'] ?? $owner);
         $domain = CampaignQuota::domainOf($owner);
         abort_if($quota->unlimited($domain), 422, 'Campaigns from this domain have no limit.');
         $service = $quota->service($domain);
@@ -50,9 +55,9 @@ class CampaignCreditController extends Controller
         $payUrl = null;
         try {
             $url = match ($gateway) {
-                'paystack' => app(PaystackGateway::class)->initialize($owner, $pack['price_kobo'], $reference, rtrim((string) config('app.url'), '/').'/api/v1/payments/paystack/callback')['authorization_url'],
-                'naipay' => $payUrl = app(NaipayGateway::class)->createOrder($reference, $pack['price_kobo'], 'Green Mail: '.number_format($pack['emails']).' campaign emails', $owner, $name !== $owner ? $name : null, 'For '.$domain)['pay_url'],
-                default => app(FlutterwaveGateway::class)->initialize($owner, $name, $pack['price_kobo'], $reference, rtrim((string) config('app.url'), '/').'/api/v1/payments/flutterwave/callback')['link'],
+                'paystack' => app(PaystackGateway::class)->initialize($payer, $pack['price_kobo'], $reference, rtrim((string) config('app.url'), '/').'/api/v1/payments/paystack/callback')['authorization_url'],
+                'naipay' => $payUrl = app(NaipayGateway::class)->createOrder($reference, $pack['price_kobo'], 'Green Mail: '.number_format($pack['emails']).' campaign emails', $payer, $name !== $owner ? $name : null, 'For '.$domain)['pay_url'],
+                default => app(FlutterwaveGateway::class)->initialize($payer, $name, $pack['price_kobo'], $reference, rtrim((string) config('app.url'), '/').'/api/v1/payments/flutterwave/callback')['link'],
             };
         } catch (PaymentGatewayException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
@@ -67,7 +72,7 @@ class CampaignCreditController extends Controller
             'status' => 'pending',
             'amount_kobo' => $pack['price_kobo'],
             'currency' => 'NGN',
-            'gateway_payload' => ['greenmail_credits' => ['domain' => $domain, 'emails' => $pack['emails'], 'mailbox' => $owner]]
+            'gateway_payload' => ['greenmail_credits' => ['domain' => $domain, 'emails' => $pack['emails'], 'mailbox' => $owner, 'payer' => $payer]]
                 + ($payUrl ? ['charge' => ['currency' => 'NGN', 'amount_minor' => $pack['price_kobo'], 'pay_url' => $payUrl]] : []),
         ]);
 
