@@ -584,6 +584,53 @@ class GreenmailToolsTest extends TestCase
         $this->assertSame('paid', $payment->fresh()->status);
     }
 
+    #[\PHPUnit\Framework\Attributes\DataProvider('unsuccessfulFirstChecks')]
+    public function test_bought_campaign_emails_survive_a_failed_payment_check(int $status, array $body): void
+    {
+        $this->app->instance(\App\Services\Payments\PaymentMethodSettings::class, new class extends \App\Services\Payments\PaymentMethodSettings
+        {
+            public function isAvailable(string $method): bool
+            {
+                return $method === 'paystack';
+            }
+
+            public function value(string $method, string $field): ?string
+            {
+                return $field === 'secret_key' ? 'sk_test_x' : parent::value($method, $field);
+            }
+        });
+        $paid = ['status' => true, 'data' => ['status' => 'success', 'amount' => 250000, 'currency' => 'NGN', 'reference' => 'r']];
+        \Illuminate\Support\Facades\Http::fake([
+            'api.paystack.co/transaction/initialize' => \Illuminate\Support\Facades\Http::response(['status' => true, 'data' => ['authorization_url' => 'https://paystack.test/pay/abc', 'access_code' => 'c', 'reference' => 'r']]),
+            'api.paystack.co/transaction/verify/*' => \Illuminate\Support\Facades\Http::sequence()
+                ->push($body, $status)->push($paid)->whenEmpty(\Illuminate\Support\Facades\Http::response($body, $status)),
+        ]);
+        $token = $this->token();
+        $reference = $this->withHeader('X-Greenmail-Token', $token)->postJson('/api/v1/greenmail/campaigns/credits/checkout', ['emails' => 1000])->assertOk()->json('reference');
+        $payment = \App\Models\Payment::query()->where('reference', $reference)->firstOrFail();
+        $callback = '/api/v1/payments/paystack/callback?reference='.$reference;
+        $credits = fn () => $this->withHeader('X-Greenmail-Token', $token)->getJson('/api/v1/greenmail/campaigns/quota')->json('quota.credits');
+
+        $this->get($callback)->assertRedirectContains('/greenmail?domain=calebadeleye.com&credits=failed');
+        $this->assertSame(['failed', 0], [$payment->fresh()->status, $credits()]);
+
+        // The next check finds the money: the emails bought are added.
+        $this->get($callback)->assertRedirectContains('/greenmail?domain=calebadeleye.com&credits=success');
+        $this->assertSame(['paid', 1000], [$payment->fresh()->status, $credits()]);
+
+        // A later bad check can't undo it, or add the emails again.
+        $this->get($callback)->assertRedirectContains('credits=success');
+        $this->assertSame(['paid', 1000], [$payment->fresh()->status, $credits()]);
+    }
+
+    public static function unsuccessfulFirstChecks(): array
+    {
+        return [
+            'gateway error' => [500, ['status' => false, 'message' => 'Service unavailable']],
+            'not paid yet' => [200, ['status' => true, 'data' => ['status' => 'ongoing', 'amount' => 250000, 'currency' => 'NGN']]],
+        ];
+    }
+
     public function test_campaign_emails_can_be_bought_with_naipay_once_the_transfer_arrives(): void
     {
         $this->app->instance(\App\Services\Payments\PaymentMethodSettings::class, new class extends \App\Services\Payments\PaymentMethodSettings
