@@ -102,6 +102,49 @@ class ServiceOrderTest extends TestCase
         $this->assertStringContainsString('will be set up within 24 hours of your payment', $ticket->messages()->oldest('id')->firstOrFail()->body ?? '');
     }
 
+    public function test_website_packages_are_sold_online_and_the_domain_is_added_to_the_invoice(): void
+    {
+        Notification::fake();
+        foreach (['ecommerce' => 20000000, 'business' => 16000000, 'school' => 16000000, 'church-ngo' => 16000000] as $slug => $kobo) {
+            $this->getJson("/api/v1/public/service-offerings/website-package-{$slug}")->assertOk()
+                ->assertJsonPath('price_kobo', $kobo)
+                ->assertJsonPath('requires_domain', true)
+                ->assertJsonPath('category', 'website_package');
+        }
+
+        \Illuminate\Support\Facades\DB::table('domain_pricing')->insert([
+            'tld' => '.com.ng', 'provider' => 'manual', 'currency' => 'NGN', 'registration_price_kobo' => 700000, 'renewal_price_kobo' => 700000,
+            'transfer_price_kobo' => 700000, 'markup_type' => 'fixed_customer_price', 'fixed_customer_price_kobo' => 700000, 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $client = $this->makeClient();
+        User::factory()->create(['role' => 'super_admin']);
+        Sanctum::actingAs($client->user, [], 'sanctum');
+
+        // The client already owns the domain: just the package price.
+        $owned = $this->postJson('/api/v1/client/orders/service', ['offering' => 'website-package-business', 'domain' => 'mysalon.com', 'terms_accepted' => true])->assertCreated();
+        $this->assertSame(16000000, Invoice::where('invoice_number', $owned->json('invoice.invoice_number'))->value('subtotal_kobo'));
+
+        // We register it: the price for that extension is added to the same invoice.
+        $created = $this->postJson('/api/v1/client/orders/service', ['offering' => 'website-package-ecommerce', 'domain' => 'mystore.com.ng', 'register_domain' => true, 'terms_accepted' => true])->assertCreated();
+        $invoice = Invoice::where('invoice_number', $created->json('invoice.invoice_number'))->firstOrFail();
+        $this->assertSame(20700000, $invoice->subtotal_kobo);
+        $this->assertCount(2, $invoice->line_items);
+        $this->assertStringContainsString('Domain Registration — mystore.com.ng', $invoice->line_items[1]['description']);
+
+        // An extension we don't price can't be registered through the package.
+        $this->postJson('/api/v1/client/orders/service', ['offering' => 'website-package-school', 'domain' => 'myschool.xyz', 'register_domain' => true, 'terms_accepted' => true])->assertStatus(422);
+
+        app(WalletService::class)->credit($client, $invoice->total_kobo, 'wallet_topup');
+        $this->postJson("/api/v1/client/invoices/{$invoice->invoice_number}/pay/wallet")->assertOk();
+
+        $body = SupportTicket::query()->latest('id')->firstOrFail()->messages()->oldest('id')->firstOrFail()->body ?? '';
+        $this->assertStringContainsString('will be set up within 7 working days after we receive your content', $body);
+        $this->assertStringContainsString('Register mystore.com.ng', $body);
+        $this->assertStringContainsString('₦40,000 a year', $body);
+    }
+
     public function test_an_offering_not_sold_online_cannot_be_ordered(): void
     {
         ServiceOffering::query()->create(['name' => 'Website build', 'slug' => 'build', 'category' => 'web_development', 'short_description' => 'x', 'price_kobo' => 100, 'billing_type' => 'one_time', 'is_active' => true, 'sort_order' => 1]);

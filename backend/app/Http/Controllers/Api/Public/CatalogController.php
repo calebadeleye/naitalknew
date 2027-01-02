@@ -112,6 +112,7 @@ class CatalogController extends Controller
             'billing_type' => $offering->billing_type,
             'requires_domain' => $offering->requires_domain,
             'setup_promise' => $offering->setup_promise,
+            'category' => $offering->category,
         ]);
     }
 }

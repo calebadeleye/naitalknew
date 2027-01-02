@@ -19,6 +19,7 @@ export type PublicServiceOffering = {
   requires_domain: boolean;
   /** How soon it is set up once paid, e.g. "within 24 hours of your payment". */
   setup_promise?: string | null;
+  category?: string | null;
 };
 
 export function useServiceOffering(slug: string | null) {
@@ -59,6 +60,7 @@ export function ServiceOrderPage({
   const { offering, missing } = useServiceOffering(slug);
   const [domain, setDomain] = useState(() => new URLSearchParams(window.location.search).get("domain") ?? "");
   const [notes, setNotes] = useState("");
+  const [registerDomain, setRegisterDomain] = useState(false);
   const [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +85,7 @@ export function ServiceOrderPage({
     );
   }
 
+  const isPackage = offering.category === "website_package";
   const vat = offering.total_kobo - offering.price_kobo;
 
   /** Keep shopping: put it in the cart (with anything else) and check out once. */
@@ -107,7 +110,7 @@ export function ServiceOrderPage({
     try {
       const result = await laravelApi<{ invoice: { invoice_number: string } }>("/api/v1/client/orders/service", token, {
         method: "POST",
-        body: JSON.stringify({ offering: offering.slug, domain: domain.trim() || null, notes: notes.trim() || null, terms_accepted: terms }),
+        body: JSON.stringify({ offering: offering.slug, domain: domain.trim() || null, notes: notes.trim() || null, terms_accepted: terms, register_domain: isPackage && registerDomain }),
       });
       toast.push({
         type: "success",
@@ -146,7 +149,7 @@ export function ServiceOrderPage({
 
         <div className="mt-6 grid gap-4">
           <label className="admin-field">
-            <span>{offering.requires_domain ? "Website to secure" : "Website (optional)"}</span>
+            <span>{isPackage ? "Your domain name" : offering.requires_domain ? "Website to secure" : "Website (optional)"}</span>
             <input
               value={domain}
               onChange={(event) => setDomain(event.target.value)}
@@ -157,6 +160,19 @@ export function ServiceOrderPage({
               spellCheck={false}
             />
           </label>
+          {isPackage && (
+            <fieldset className="grid gap-2 text-sm text-white/80">
+              <legend className="mb-1 text-white/60">About this domain</legend>
+              <label className="flex items-start gap-2">
+                <input type="radio" name="domain-source" checked={!registerDomain} onChange={() => setRegisterDomain(false)} className="mt-1" />
+                <span>I already own it (we will point it to your new website)</span>
+              </label>
+              <label className="flex items-start gap-2">
+                <input type="radio" name="domain-source" checked={registerDomain} onChange={() => setRegisterDomain(true)} className="mt-1" />
+                <span>Please register it for me. The price for your extension is added to your invoice, so you see it before you pay.</span>
+              </label>
+            </fieldset>
+          )}
           <label className="admin-field">
             <span>Anything we should know? (optional)</span>
             <textarea value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={2000} rows={3} placeholder="e.g. who hosts the website, or the best time to reach you" />
@@ -178,9 +194,11 @@ export function ServiceOrderPage({
           <button type="submit" className="btn-primary w-full justify-center sm:w-auto" disabled={busy || !terms}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Continue to payment
           </button>
-          <button type="button" className="btn-outline w-full justify-center sm:w-auto" onClick={addThisToCart}>
-            <ShoppingCart className="h-4 w-4" /> Add to cart
-          </button>
+          {!isPackage && (
+            <button type="button" className="btn-outline w-full justify-center sm:w-auto" onClick={addThisToCart}>
+              <ShoppingCart className="h-4 w-4" /> Add to cart
+            </button>
+          )}
         </div>
       </form>
 
@@ -202,6 +220,7 @@ export function ServiceOrderPage({
             <span>{formatKobo(offering.total_kobo)}</span>
           </div>
         </div>
+        {isPackage && <p className="mt-3 text-xs leading-5 text-white/50">Renews from year two at ₦40,000 a year (₦25,000 hosting + ₦15,000 SSL), plus the domain renewal if we registered it.</p>}
         <p className="mt-4 text-xs leading-5 text-white/50">Pay by card, bank transfer or your NAI TALK wallet on the next page.</p>
       </aside>
     </section>

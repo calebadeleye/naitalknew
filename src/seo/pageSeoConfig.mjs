@@ -53,6 +53,10 @@ export const pageSeoConfig = {
     title: "SSL Certificate for Your Website — ₦15,000 | NAI TALK",
     description: "Secure your website with SSL (HTTPS) for ₦15,000 a year. Order it on its own — our team reaches out after you order and sets it up for you.",
   },
+  "/website-packages": {
+    title: "Website Packages for Nigerian SMEs from ₦160,000 | NAI TALK",
+    description: "Website, hosting, SSL and business email in one price. E-commerce ₦200,000, Business, School and Church and NGO plans ₦160,000 for the first year, then ₦40,000 a year. Order online.",
+  },
   "/odoo-hosting": {
     title: "Odoo Hosting and Support in Nigeria | NAI TALK",
     description: "Odoo on its own cloud server with your own secure address, daily backups, updates, monitoring and support. ₦40,000 a month, set up within 24 hours.",

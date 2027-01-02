@@ -29,10 +29,11 @@ class ServiceOrderController extends Controller
             'offering' => ['required', 'string'],
             'domain' => [$offering->requires_domain ? 'required' : 'nullable', 'string', 'max:255', DomainNameValidator::rule()],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'register_domain' => ['sometimes', 'boolean'],
             'terms_accepted' => ['accepted'],
         ], ['domain.required' => 'Enter the website address this is for (for example yourbusiness.com).']);
 
-        $result = $orders->create($client, $offering, $data['domain'] ?? null, $data['notes'] ?? null);
+        $result = $orders->create($client, $offering, $data['domain'] ?? null, $data['notes'] ?? null, (bool) ($data['register_domain'] ?? false));
         TermsAcceptance::record($request, $request->user(), $client, 'service_order', $result['order']->order_number);
 
         return response()->json($result, 201);

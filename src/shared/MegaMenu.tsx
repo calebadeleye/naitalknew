@@ -63,6 +63,7 @@ export const MEGA_MENUS: MegaMenuDef[] = [
         title: "Websites & Growth",
         links: [
           { label: "Website Design", href: "/website-design", description: "Custom websites that win customers", icon: Code2 },
+          { label: "Website Packages", href: "/website-packages", description: "Website, hosting, SSL and email from ₦160,000", icon: Code2, badge: "New" },
           { label: "Get a Website Quote", href: "/get-a-website", description: "Tell us what you need, get a price", icon: FileText },
           { label: "SEO Services", href: "/seo-services", description: "Get found on Google", icon: BarChart3 },
           { label: "Naitalk Call", href: "/naitalk-call", description: "Voice calls for your app — free to test, from $20/mo", icon: PhoneCall },

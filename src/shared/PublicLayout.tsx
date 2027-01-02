@@ -391,6 +391,7 @@ export const footerColumns: Array<{ title: string; links: Array<{ label: string;
     title: "Services",
     links: [
       { label: "Website Design", href: "/website-design" },
+      { label: "Website Packages", href: "/website-packages" },
       { label: "Website Care Plans", href: "/website-care-plans" },
       { label: "Web Hosting", href: "/web-hosting" },
       { label: "Business Email Hosting", href: "/business-email-hosting" },
