@@ -25,6 +25,7 @@ export type ClientRouteName =
   | "domain-transfer"
   | "domains"
   | "domain-detail"
+  | "domain-dns"
   | "domain-contact"
   | "profile"
   | "support"
@@ -63,6 +64,7 @@ const HOSTING_MANAGE_PATTERN = /^services\/(\d+)\/manage$/;
 const ORDER_NUMBER_PATTERN = /^orders\/([A-Za-z0-9-]+)$/;
 const INVOICE_NUMBER_PATTERN = /^invoices\/([A-Za-z0-9-]+)$/;
 const DOMAIN_DETAIL_PATTERN = /^domains\/(\d+)$/;
+const DOMAIN_DNS_PATTERN = /^domains\/(\d+)\/dns$/;
 const SUPPORT_TICKET_PATTERN = /^support\/(TKT-[A-Za-z0-9-]+)$/;
 
 function parseRoute(pathname: string): ClientRouteName {
@@ -72,6 +74,7 @@ function parseRoute(pathname: string): ClientRouteName {
   if (ORDER_NUMBER_PATTERN.test(segment)) return "invoice-detail";
   if (INVOICE_NUMBER_PATTERN.test(segment)) return "invoice-by-number";
   if (DOMAIN_DETAIL_PATTERN.test(segment)) return "domain-detail";
+  if (DOMAIN_DNS_PATTERN.test(segment)) return "domain-dns";
   if (SUPPORT_TICKET_PATTERN.test(segment)) return "support-ticket";
 
   for (const [prefix, route] of Object.entries(ROUTE_SEGMENTS)) {
@@ -104,7 +107,7 @@ function parseInvoiceNumber(pathname: string): string | null {
 
 function parseDomainId(pathname: string): number | null {
   const segment = pathname.replace(/^\/client\/?/, "").replace(/\/$/, "");
-  const match = segment.match(DOMAIN_DETAIL_PATTERN);
+  const match = segment.match(DOMAIN_DETAIL_PATTERN) ?? segment.match(DOMAIN_DNS_PATTERN);
 
   return match ? Number(match[1]) : null;
 }
